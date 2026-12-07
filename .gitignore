@@ -3,3 +3,5 @@
 
 .venv/
 *.blend1
+
+*/wifi_secrets.h
