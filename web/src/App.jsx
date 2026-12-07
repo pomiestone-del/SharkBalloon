@@ -4,6 +4,9 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { Bounds, OrbitControls, useGLTF } from '@react-three/drei'
 import { useArduinoSocket } from './useArduinoSocket'
 import { parseOrientation } from './orientation'
+import { parseUwb } from './uwb'
+
+const UWB_TAG = 'TAG00001' // the tag whose distance is shown
 
 function Shark({ orientationRef }) {
   const { scene } = useGLTF('/shark.glb')
@@ -20,12 +23,18 @@ function Shark({ orientationRef }) {
 export default function App() {
   const orientationRef = useRef(null) // latest orientation from the Arduino, a THREE.Quaternion
   const lastLineRef = useRef(null) // the "last message" text on screen
+  const distanceRef = useRef(null) // the distance text on screen
 
   const connected = useArduinoSocket((line) => {
     // messages can arrive dozens of times a second, so update refs, not React state
     if (lastLineRef.current) lastLineRef.current.textContent = line
     const q = orientationRef.current ?? new THREE.Quaternion()
     if (parseOrientation(line, q)) orientationRef.current = q
+
+    const uwb = parseUwb(line)
+    if (uwb?.tag === UWB_TAG && distanceRef.current) {
+      distanceRef.current.textContent = uwb.cm === null ? 'no reply' : `${(uwb.cm / 100).toFixed(2)} m`
+    }
   })
 
   return (
@@ -43,6 +52,9 @@ export default function App() {
 
       <div className="status">
         <div>server: {connected ? 'connected' : 'not connected'}</div>
+        <div>
+          distance to {UWB_TAG}: <span ref={distanceRef}>none yet</span>
+        </div>
         <div>
           last message: <span ref={lastLineRef}>none yet</span>
         </div>
