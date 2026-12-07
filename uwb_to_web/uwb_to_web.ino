@@ -38,7 +38,14 @@ void setup() {
   Serial1.begin(115200);  // for writing data to UWB
 
   delay(1000);
+  // wait until Serial Monitor connects or 3 seconds have passed
   while (!Serial && millis() < 3000);
+
+  // Start UWB module
+  if (!uwb.begin()) {
+    Serial.println("UWB Initialization failed!");
+    while (1);
+  }
 
   Serial.println("Starting WiFi connection attempt");
 
@@ -134,17 +141,22 @@ void loop() {
 
   // wait for send interval then send query to tag
   if (millis() - lastSend >= SEND_INTERVAL) {
-    String anchorMessage = "AT+ANCHOR_SEND=" + UWB_TAG + "," + String(UWB_PAYLOAD.length()) + "," + UWB_PAYLOAD;
-    Serial1.println(anchorMessage);
-    // Serial1.println("AT+ANCHOR_SEND=TAG00001,2,HI");
+    // String anchorMessage = "AT+ANCHOR_SEND=" + UWB_TAG + "," + String(UWB_PAYLOAD.length()) + "," + UWB_PAYLOAD;
+    // Serial1.println(anchorMessage);
+    float distance = uwb.getDistanceFrom(UWB_TAG.c_str(), MeasureUnit::INCHES);
+    // format to string and send to python server
+    char arrayStr[12];
+    sprintf_P(arrayStr, "%f", distance);
+    sendLine(arrayStr);
+    // reset counter
     lastSend = millis();
   }
 
-  // show each line from the UWB module, and forward it to the server
-  while (readLine(Serial1, uwbLine)) {
-    Serial.println(uwbLine.text);
-    sendLine(uwbLine.text);
-  }
+  // // show each line from the UWB module, and forward it to the server
+  // while (readLine(Serial1, uwbLine)) {
+  //   Serial.println(uwbLine.text);
+  //   sendLine(uwbLine.text.c_str());
+  // }
 }
 
 // Read characters from `in` into `buf` until a line is complete.
