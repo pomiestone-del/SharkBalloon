@@ -1,0 +1,16 @@
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: #0b1d2a;
+}
+
+.status {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  font: 14px/1.5 ui-monospace, Menlo, monospace;
+  color: #cfe3f0;
+  pointer-events: none;
+}

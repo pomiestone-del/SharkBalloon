@@ -1,2 +1,5 @@
 .DS_Store
 .arduino_config.lua
+
+.venv/
+*.blend1
