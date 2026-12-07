@@ -1,17 +1,26 @@
+#include <RYUW122.h>
 #include <SPI.h>
 #include <WiFiNINA.h>
 #include "wifi_secrets.h"
 
+// UWB
+RYUW122 uwb(&Serial1);
+const String UWB_TAG = "TAG00001";  // address set on the tag with AT+ADDRESS
+const String UWB_PAYLOAD = "H";
+
 unsigned long lastSend = 0;
 const unsigned long SEND_INTERVAL = 500;
 
+// WiFi
 char ssid[] = SECRET_SSID;    // your WPA2 enterprise network SSID (name)
 char user[] = SECRET_USER;    // your WPA2 enterprise username
 char pass[] = SECRET_PASS;    // your WPA2 enterprise password
 int status = WL_IDLE_STATUS;  // the WiFi radio's status
+// Jacob's laptop address on eduroam
 IPAddress server(10, 20, 123, 75);
-const int port = 8000;
 WiFiClient client;
+// local python server
+const int port = 8000;
 
 // A line being built up from a stream, one character at a time (see readLine).
 // Each stream needs its own, so a half-finished line from one can't mix with another.
@@ -22,13 +31,7 @@ struct LineBuffer {
 
 LineBuffer serverLine;   // incoming line from the server
 LineBuffer monitorLine;  // line typed into the Serial Monitor, to forward to the server
-
-// UWB ranging: this board's RYUW122 is the ANCHOR (on Serial1, pins TX/RX).
-// It asks the tag for a reply, and the module reports the distance between them.
-const char UWB_TAG[] = "TAG00001";  // address set on the tag with AT+ADDRESS
-const char UWB_PAYLOAD[] = "P";
-
-LineBuffer uwbLine;  // incoming line from the RYUW122
+LineBuffer uwbLine;      // incoming line from the RYUW122
 
 void setup() {
   Serial.begin(9600);     // for communicating from arduino to computer through usb
@@ -131,8 +134,9 @@ void loop() {
 
   // wait for send interval then send query to tag
   if (millis() - lastSend >= SEND_INTERVAL) {
-    Serial1.println("AT+ANCHOR_SEND=TAG00001,2,HI");
-
+    String anchorMessage = "AT+ANCHOR_SEND=" + UWB_TAG + "," + String(UWB_PAYLOAD.length()) + "," + UWB_PAYLOAD;
+    Serial1.println(anchorMessage);
+    // Serial1.println("AT+ANCHOR_SEND=TAG00001,2,HI");
     lastSend = millis();
   }
 
