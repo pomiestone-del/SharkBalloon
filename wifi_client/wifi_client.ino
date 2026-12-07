@@ -20,22 +20,20 @@ char serialLine[64];  // line typed into the Serial Monitor, to forward to the s
 size_t serialLen = 0;
 
 Madgwick filter;
-const float IMU_RATE = 104.0;             // Hz, the LSM6DS3 library's sample rate
-const unsigned long SEND_INTERVAL = 40;   // ms between orientation messages (25 per second)
-float gyroBias[3] = { 0, 0, 0 };          // gyro reading while still, subtracted from every sample
-unsigned long lastSend = 0;               // when we last sent an orientation message
+const float IMU_RATE = 104.0;            // Hz, the LSM6DS3 library's sample rate
+const unsigned long SEND_INTERVAL = 40;  // ms between orientation messages (25 per second)
+float gyroBias[3] = { 0, 0, 0 };         // gyro reading while still, subtracted from every sample
+unsigned long lastSend = 0;              // when we last sent an orientation message
 
 void setup() {
   //Initialize serial and wait up to 3 s for the Serial Monitor,
   //so the board still starts when it's running on battery with no computer attached
   Serial.begin(9600);
-  while (!Serial && millis() < 3000)
-    ;
+  while (!Serial && millis() < 3000);
 
   if (!IMU.begin()) {
     Serial.println("Failed to initialize IMU!");
-    while (true)
-      ;
+    while (true);
   }
   calibrateGyro();
   filter.begin(IMU_RATE);
@@ -46,8 +44,7 @@ void setup() {
   if (WiFi.status() == WL_NO_MODULE) {
     Serial.println("Communication with WiFi module failed!");
     // don't continue
-    while (true)
-      ;
+    while (true);
   }
 
   String fv = WiFi.firmwareVersion();

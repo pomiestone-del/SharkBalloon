@@ -11,23 +11,8 @@ PRINT_ARDUINO_LINES = True  # set False if orientation data floods the terminal
 
 browsers = set()
 
-
-async def stream_to_arduino(writer):
-    """Steady stream of data to the Arduino, one message per line."""
-    n = 0
-    try:
-        while True:
-            writer.write(f"{n},{time.time():.2f}\n".encode())
-            await asyncio.wait_for(writer.drain(), 5)
-            n += 1
-            await asyncio.sleep(0.1)  # 10 messages/sec
-    except (asyncio.TimeoutError, OSError):
-        writer.close()  # ends handle_arduino's read loop too
-
-
 async def handle_arduino(reader, writer):
     print("Arduino connected from", writer.get_extra_info("peername"))
-    sender = asyncio.create_task(stream_to_arduino(writer))
     try:
         while line := await reader.readline():
             text = line.decode(errors="replace").strip()
@@ -39,7 +24,6 @@ async def handle_arduino(reader, writer):
     except OSError:
         pass
     finally:
-        sender.cancel()
         writer.close()
         print("Arduino disconnected, waiting for reconnect")
 
