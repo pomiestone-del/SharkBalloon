@@ -143,11 +143,23 @@ void loop() {
   if (millis() - lastSend >= SEND_INTERVAL) {
     // String anchorMessage = "AT+ANCHOR_SEND=" + UWB_TAG + "," + String(UWB_PAYLOAD.length()) + "," + UWB_PAYLOAD;
     // Serial1.println(anchorMessage);
-    float distance = uwb.getDistanceFrom(UWB_TAG.c_str(), MeasureUnit::INCHES);
+    // float distance = uwb.getDistanceFrom(UWB_TAG.c_str(), MeasureUnit::INCHES);
     // format to string and send to python server
-    char arrayStr[12];
-    sprintf_P(arrayStr, "%f", distance);
-    sendLine(arrayStr);
+    // char arrayStr[12];
+    // sprintf_P(arrayStr, "%f", distance);
+    // sendLine(arrayStr);
+    // (the library also declares a version returning an AnchorResponse struct, but never implements it)
+    char reply[13];  // tag's reply payload: up to 12 chars + '\0'
+    int distanceCm = 0;
+    int rssi = 0;
+    if (uwb.anchorSendDataSync(UWB_TAG.c_str(), UWB_PAYLOAD.length(), UWB_PAYLOAD.c_str(),
+                               reply, &distanceCm, &rssi)) {
+      char msg[16];
+      snprintf(msg, sizeof(msg), "%.1f", distanceCm / 2.54);  // module reports cm; send inches
+      sendLine(msg);
+    } else {
+      sendLine("anchor response failed");
+    }
     // reset counter
     lastSend = millis();
   }
