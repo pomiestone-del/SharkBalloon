@@ -141,15 +141,8 @@ void loop() {
 
   // wait for send interval then send query to tag
   if (millis() - lastSend >= SEND_INTERVAL) {
-    // String anchorMessage = "AT+ANCHOR_SEND=" + UWB_TAG + "," + String(UWB_PAYLOAD.length()) + "," + UWB_PAYLOAD;
-    // Serial1.println(anchorMessage);
-    // float distance = uwb.getDistanceFrom(UWB_TAG.c_str(), MeasureUnit::INCHES);
-    // format to string and send to python server
-    // char arrayStr[12];
-    // sprintf_P(arrayStr, "%f", distance);
-    // sendLine(arrayStr);
-    // (the library also declares a version returning an AnchorResponse struct, but never implements it)
-    char reply[13];  // tag's reply payload: up to 12 chars + '\0'
+    // the github shows a simpler override of this method, but only this version seems to work, which requires these params
+    char reply[13];  
     int distanceCm = 0;
     int rssi = 0;
     if (uwb.anchorSendDataSync(UWB_TAG.c_str(), UWB_PAYLOAD.length(), UWB_PAYLOAD.c_str(),
@@ -163,12 +156,6 @@ void loop() {
     // reset counter
     lastSend = millis();
   }
-
-  // // show each line from the UWB module, and forward it to the server
-  // while (readLine(Serial1, uwbLine)) {
-  //   Serial.println(uwbLine.text);
-  //   sendLine(uwbLine.text.c_str());
-  // }
 }
 
 // Read characters from `in` into `buf` until a line is complete.
