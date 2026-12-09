@@ -17,7 +17,7 @@ char user[] = SECRET_USER;    // your WPA2 enterprise username
 char pass[] = SECRET_PASS;    // your WPA2 enterprise password
 int status = WL_IDLE_STATUS;  // the WiFi radio's status
 // Jacob's laptop address on eduroam
-IPAddress server(10, 20, 123, 75);
+IPAddress server(SECRET_SERVER_IP);
 WiFiClient client;
 // local python server
 const int port = 8000;
