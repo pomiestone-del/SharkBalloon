@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shark Balloon</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+    body {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 24px;
+      text-align: center;
+      font-family: 'Helvetica Neue', 'Segoe UI', system-ui, sans-serif;
+      color: #fff;
+      background: linear-gradient(#0f3550, #082033);
+    }
+    .icon { font-size: 72px; animation: float 3s ease-in-out infinite; }
+    h1 { font-size: clamp(32px, 9vw, 56px); }
+    p { opacity: 0.75; font-size: 18px; }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-12px); }
+    }
+  </style>
+</head>
+<body>
+  <!-- 占位页：之后把内容换成正式的项目介绍。网址不变，二维码就不用重做 -->
+  <div class="icon">🦈🎈</div>
+  <h1>Shark Balloon</h1>
+  <p>Coming soon.</p>
+</body>
+</html>
