@@ -6,6 +6,8 @@
  *      network (eduroam, WPA2 enterprise) and reports to the same server as the shark's Nano.
  *      If the link is missing, recreate it:  ln -s ../full_anchor/wifi_secrets.h XIAO_Cam_Stream/
  *   2. Arduino IDE: board "XIAO_ESP32S3", Tools -> PSRAM "OPI PSRAM"
+ *      Use the esp32 boards package 3.3.x (Boards Manager). With 4.0.0 the eduroam login never
+ *      completes (AUTH_EXPIRE / HANDSHAKE_TIMEOUT), even though 4.0.0 compiles the sketch fine.
  *   3. After uploading, the web app shows the video once server.py hears from the camera.
  *      The Serial Monitor (115200) also prints the camera's own page address.
  *
@@ -19,10 +21,9 @@
 
 #include "esp_camera.h"
 #include <WiFi.h>
-#include "wifi_secrets.h"   // defines SECRET_SSID / SECRET_PASS; gitignored
+#include "wifi_secrets.h"   // SECRET_SSID / SECRET_USER / SECRET_PASS / SECRET_SERVER_IP; gitignored
 #include <WiFiUdp.h>
 #include "esp_http_server.h"
-#include "esp_eap_client.h"
 
 // Wi-Fi and server: shared with full_anchor through wifi_secrets.h (not committed)
 const char *WIFI_SSID = SECRET_SSID;
@@ -361,48 +362,24 @@ static bool initCamera() {
   return true;
 }
 
-// Print why each connection attempt failed, e.g. AUTH_FAIL (wrong login) or NO_AP_FOUND
+// Print why the connection failed or dropped, e.g. AUTH_FAIL (wrong login) or NO_AP_FOUND
 void onWifiDisconnected(arduino_event_id_t event, arduino_event_info_t info) {
   uint8_t reason = info.wifi_sta_disconnected.reason;
   Serial.printf("  disconnected, reason %u (%s)\n", reason, WiFi.disconnectReasonName((wifi_err_reason_t)reason));
 }
 
-// Is the network visible, and how strong is it? The XIAO only sees 2.4 GHz networks, and
-// needs its antenna plugged in; without it, the signal is very weak (RSSI below about -80).
-void scanForNetwork() {
-  Serial.printf("Scanning for %s...\n", WIFI_SSID);
-  int n = WiFi.scanNetworks();
-  bool found = false;
-  for (int i = 0; i < n; i++) {
-    if (WiFi.SSID(i) == WIFI_SSID) {
-      Serial.printf("  found, RSSI %d dBm, channel %d\n", WiFi.RSSI(i), WiFi.channel(i));
-      found = true;
-    }
-  }
-  if (!found) Serial.printf("  not found (%d networks visible). Is the antenna attached?\n", n);
-  WiFi.scanDelete();
-}
-
-// Blocks until connected. WPA2 enterprise (eduroam, PEAP) sends an "outer identity" in the clear
-// before the real login, and login servers differ in what they accept there. The Nano (WiFiNINA)
-// sends an empty one; this tries the common choices in turn, 20 s each, and prints which works.
+// Blocks until connected (eduroam: WPA2 enterprise, PEAP), retrying every 30 s.
+// The outer identity is left empty, as the Nano's WiFiNINA does; NYU's eduroam accepts that.
 void connectWifi() {
-  String realm = strchr(WIFI_USER, '@') ? String(strchr(WIFI_USER, '@')) : String("");
-  String identities[] = {"", "anonymous" + realm, WIFI_USER};
-  for (int attempt = 0;; attempt++) {
-    String identity = identities[attempt % 3];
-    Serial.printf("Connecting to %s as %s, outer identity \"%s\"\n", WIFI_SSID, WIFI_USER, identity.c_str());
-    esp_eap_client_clear_identity();  // so an empty identity doesn't keep the previous attempt's
-    WiFi.begin(WIFI_SSID, WPA2_AUTH_PEAP, identity.c_str(), WIFI_USER, WIFI_PASS);
+  while (true) {
+    Serial.printf("Connecting to %s as %s\n", WIFI_SSID, WIFI_USER);
+    WiFi.begin(WIFI_SSID, WPA2_AUTH_PEAP, "", WIFI_USER, WIFI_PASS);
     unsigned long start = millis();
-    while (millis() - start < 20000) {
-      if (WiFi.status() == WL_CONNECTED) {
-        Serial.printf("  connected with outer identity \"%s\"\n", identity.c_str());
-        return;
-      }
+    while (millis() - start < 30000) {
+      if (WiFi.status() == WL_CONNECTED) return;
       delay(500);
     }
-    Serial.printf("  not connected after 20 s (status %d), trying the next outer identity\n", WiFi.status());
+    Serial.println("  not connected after 30 s, retrying");
     WiFi.disconnect();
     delay(1000);
   }
@@ -415,14 +392,12 @@ void setup() {
   digitalWrite(LED_PIN, HIGH);
 
   // why the board last restarted: BROWNOUT = supply voltage dipped, PANIC / *WDT = crash or hang
-  Serial.printf("Last reset reason: %d (1 POWERON, 3 SW, 4 PANIC, 5-7 WDT, 9 BROWNOUT)\n", (int)esp_reset_reason());
-  Serial.printf("PSRAM: %u bytes, free heap: %u bytes\n", ESP.getPsramSize(), ESP.getFreeHeap());
+  Serial.printf("Last reset reason: %d (1 POWERON, 3 SW, 4 PANIC, 5-7 WDT, 9 BROWNOUT, 11 USB = upload / Serial Monitor)\n", (int)esp_reset_reason());
 
   // Wi-Fi first: the eduroam login needs memory and CPU time, so it runs before the camera starts
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);  // disable power save for smoother video
   WiFi.onEvent(onWifiDisconnected, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
-  scanForNetwork();
   connectWifi();
   Serial.println("WiFi connected");
   digitalWrite(LED_PIN, LOW);  // LED on = connected
