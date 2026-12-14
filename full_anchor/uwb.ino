@@ -10,11 +10,13 @@ RYUW122 uwb(&Serial1);
 const char UWB_TAG[] = "TAG00001";  // address set on the tag with AT+ADDRESS
 const char UWB_PAYLOAD[] = "H";
 
-const unsigned long UWB_SEND_INTERVAL = 500;  // ms between queries
-const unsigned long UWB_TIMEOUT = 400;        // ms to wait for the tag before giving up
+const unsigned long UWB_SEND_INTERVAL = 500;   // ms between queries
+const unsigned long UWB_TIMEOUT = 400;         // ms to wait for the tag before giving up
+const unsigned long UWB_RETRY_INTERVAL = 5000; // ms before trying again if the module didn't answer
 
-unsigned long uwbLastSend = 0;  // when the current/last query was sent
-bool uwbWaiting = false;        // true while a query is out and we haven't heard back
+unsigned long uwbLastSend = 0;                     // when the current/last query was sent
+unsigned long uwbNextDelay = UWB_SEND_INTERVAL;    // how long after uwbLastSend to send the next one
+bool uwbWaiting = false;  // true while a query is out and we haven't heard back
 
 // Call once from setup(), after Serial1.begin(). Halts if the module doesn't respond.
 void startUwb() {
@@ -36,12 +38,18 @@ void updateUwb() {
   }
 
   // 3. send the next query when it's time
-  if (!uwbWaiting && millis() - uwbLastSend >= UWB_SEND_INTERVAL) {
+  if (!uwbWaiting && millis() - uwbLastSend >= uwbNextDelay) {
     uwbLastSend = millis();
     if (uwb.anchorSendData(UWB_TAG, strlen(UWB_PAYLOAD), UWB_PAYLOAD)) {
       uwbWaiting = true;
+      uwbNextDelay = UWB_SEND_INTERVAL;
     } else {
-      sendUwbDistance(-1);  // the module didn't accept the command
+      // the module itself didn't answer (unplugged, unpowered, stuck). anchorSendData
+      // has just waited the library's 2 s for "+OK" (that limit can't be changed from
+      // here), so back off instead of losing 2 s of gyro time on every query
+      Serial.println("UWB module not answering, retrying in 5 s");
+      sendUwbDistance(-1);
+      uwbNextDelay = UWB_RETRY_INTERVAL;
     }
   }
 }

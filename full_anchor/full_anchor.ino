@@ -33,7 +33,7 @@ void setup() {
 
 void loop() {
   if (!updateServer()) {
-    return;  // not connected to the server yet; try again next loop
+    return;  // UDP socket not open yet; try again next loop
   }
   updateUwb();
   updateGyro();
