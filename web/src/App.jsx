@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import * as THREE from 'three'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { Bounds, OrbitControls, useGLTF } from '@react-three/drei'
+import { Bounds, useGLTF } from '@react-three/drei'
 import { useArduinoSocket } from './useArduinoSocket'
 import { parseOrientation } from './orientation'
 import { parseUwb } from './uwb'
@@ -55,7 +55,6 @@ export default function App() {
           <Shark orientationRef={orientationRef} />
         </Bounds>
         <axesHelper args={[8]} />
-        <OrbitControls makeDefault />
       </Canvas>
 
       <div className="status">
