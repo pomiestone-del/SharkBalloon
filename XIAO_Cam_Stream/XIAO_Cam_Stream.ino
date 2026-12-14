@@ -360,6 +360,44 @@ static bool initCamera() {
   return true;
 }
 
+// Print why each connection attempt failed, e.g. AUTH_FAIL (wrong login) or NO_AP_FOUND
+void onWifiDisconnected(arduino_event_id_t event, arduino_event_info_t info) {
+  uint8_t reason = info.wifi_sta_disconnected.reason;
+  Serial.printf("  disconnected, reason %u (%s)\n", reason, WiFi.disconnectReasonName((wifi_err_reason_t)reason));
+}
+
+// Is the network visible, and how strong is it? The XIAO only sees 2.4 GHz networks, and
+// needs its antenna plugged in; without it, the signal is very weak (RSSI below about -80).
+void scanForNetwork() {
+  Serial.printf("Scanning for %s...\n", WIFI_SSID);
+  int n = WiFi.scanNetworks();
+  bool found = false;
+  for (int i = 0; i < n; i++) {
+    if (WiFi.SSID(i) == WIFI_SSID) {
+      Serial.printf("  found, RSSI %d dBm, channel %d\n", WiFi.RSSI(i), WiFi.channel(i));
+      found = true;
+    }
+  }
+  if (!found) Serial.printf("  not found (%d networks visible). Is the antenna attached?\n", n);
+  WiFi.scanDelete();
+}
+
+// Blocks until connected, retrying every 30 s.
+void connectWifi() {
+  while (true) {
+    Serial.printf("Connecting to %s as %s\n", WIFI_SSID, WIFI_USER);
+    WiFi.begin(WIFI_SSID, WPA2_AUTH_PEAP, WIFI_USER, WIFI_USER, WIFI_PASS);  // WPA2 enterprise (eduroam)
+    unsigned long start = millis();
+    while (millis() - start < 30000) {
+      if (WiFi.status() == WL_CONNECTED) return;
+      delay(500);
+    }
+    Serial.printf("  not connected after 30 s (status %d), retrying\n", WiFi.status());
+    WiFi.disconnect();
+    delay(1000);
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   delay(1500);  // wait for serial
@@ -372,13 +410,10 @@ void setup() {
 
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);  // disable power save for smoother video
-  WiFi.begin(WIFI_SSID, WPA2_AUTH_PEAP, WIFI_USER, WIFI_USER, WIFI_PASS);  // WPA2 enterprise (eduroam)
-  Serial.print("Connecting to WiFi");
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
-  }
-  Serial.println("\nWiFi connected");
+  WiFi.onEvent(onWifiDisconnected, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+  scanForNetwork();
+  connectWifi();
+  Serial.println("WiFi connected");
   digitalWrite(LED_PIN, LOW);  // LED on = connected
 
   startServers();
