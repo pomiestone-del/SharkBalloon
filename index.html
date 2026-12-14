@@ -2,34 +2,337 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Shark Balloon</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Flying Shark</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- 标题：圆滚滚的 Bagel Fat One；正文：手写感、但好读的 Grandstander -->
+  <link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Grandstander:wght@500;700;900&display=swap" rel="stylesheet" />
   <style>
+    :root {
+      --ink: #1d2340;        /* 描边、文字：深海军蓝 */
+      --paper: #fff6e4;      /* 底色：奶油纸 */
+      --sky: #8fd3ff;
+      --sky-deep: #4fb0f0;
+      --sun: #ffd23f;
+      --coral: #ff6f91;
+      --shark: #9db4c8;
+      --shark-belly: #eef3f7;
+      --line: 4px;
+    }
     * { box-sizing: border-box; margin: 0; }
+    html { -webkit-text-size-adjust: 100%; }
     body {
       min-height: 100dvh;
+      font-family: 'Grandstander', 'Comic Sans MS', cursive;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 18% 12%, #fff 0 38px, transparent 39px),
+        radial-gradient(circle at 26% 10%, #fff 0 28px, transparent 29px),
+        radial-gradient(circle at 84% 22%, #fff 0 34px, transparent 35px),
+        radial-gradient(circle at 76% 24%, #fff 0 24px, transparent 25px),
+        radial-gradient(var(--ink) 1.2px, transparent 1.3px) 0 0 / 22px 22px,
+        linear-gradient(180deg, #d6efff 0%, var(--paper) 55%);
+      background-attachment: fixed;
+      overflow-x: hidden;
+    }
+
+    main {
+      width: min(100%, 560px);
+      margin: 0 auto;
+      padding: calc(20px + env(safe-area-inset-top)) 20px calc(36px + env(safe-area-inset-bottom));
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-      padding: 24px;
-      text-align: center;
-      font-family: 'Helvetica Neue', 'Segoe UI', system-ui, sans-serif;
-      color: #fff;
-      background: linear-gradient(#0f3550, #082033);
+      gap: 22px;
     }
-    .icon { font-size: 72px; animation: float 3s ease-in-out infinite; }
-    h1 { font-size: clamp(32px, 9vw, 56px); }
-    p { opacity: 0.75; font-size: 18px; }
-    @keyframes float {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-12px); }
+
+    /* ---------- 天空：鲨鱼气球 + 气味路线 + 小虾 ---------- */
+    .sky {
+      position: relative;
+      height: min(62vw, 300px);
+      animation: pop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    .trail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .trail path {
+      fill: none;
+      stroke: var(--coral);
+      stroke-width: 4;
+      stroke-linecap: round;
+      stroke-dasharray: 2 14;
+      animation: sniff 1.2s linear infinite;
+    }
+    .shark {
+      position: absolute;
+      left: 2%;
+      top: 4%;
+      width: 62%;
+      transform-origin: 50% 30%;
+      animation: bob 3.2s ease-in-out infinite;
+      filter: drop-shadow(5px 6px 0 rgba(29, 35, 64, 0.18));
+    }
+    .food {
+      position: absolute;
+      right: 4%;
+      bottom: 6%;
+      font-size: clamp(40px, 12vw, 58px);
+      animation: wiggle 1.6s ease-in-out infinite;
+    }
+    .food.nom { animation: nom 0.6s ease-in-out; }
+    .bubble {
+      position: absolute;
+      right: 0;
+      bottom: 38%;
+      font-family: 'Bagel Fat One', cursive;
+      font-size: 22px;
+      background: var(--sun);
+      border: var(--line) solid var(--ink);
+      border-radius: 14px;
+      padding: 2px 12px;
+      transform: scale(0) rotate(-8deg);
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .bubble.on { transform: scale(1) rotate(-8deg); }
+
+    /* ---------- 标题 ---------- */
+    h1 {
+      font-family: 'Bagel Fat One', cursive;
+      font-weight: 400;
+      font-size: clamp(54px, 17vw, 92px);
+      line-height: 0.92;
+      letter-spacing: 0.01em;
+      color: var(--sun);
+      -webkit-text-stroke: 3px var(--ink);
+      paint-order: stroke fill;
+      text-shadow: 5px 6px 0 var(--ink);
+      margin-top: -6px;
+    }
+    h1 span {
+      display: inline-block;
+      animation: drop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    h1 .w2 { color: var(--coral); animation-delay: 0.12s; transform-origin: left; }
+    h1 .w1 { animation-delay: 0.05s; }
+
+    /* ---------- 仪表盘：只有旋转和距离 ---------- */
+    .hud {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      animation: rise 0.6s 0.25s ease-out both;
+    }
+    .gauge {
+      background: #fff;
+      border: var(--line) solid var(--ink);
+      border-radius: 20px;
+      box-shadow: 5px 5px 0 var(--ink);
+      padding: 12px 14px 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .gauge:nth-child(1) { transform: rotate(-1.5deg); background: var(--sky); }
+    .gauge:nth-child(2) { transform: rotate(1.5deg); background: var(--coral); }
+    .dial {
+      flex: none;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 3px solid var(--ink);
+      background: #fff;
+      position: relative;
+    }
+    .dial::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 4px;
+      height: 17px;
+      margin-left: -2px;
+      background: var(--ink);
+      border-radius: 2px;
+      transform-origin: 50% 0;
+      transform: rotate(calc(var(--deg, 0deg) + 180deg));
+    }
+    .meter {
+      flex: none;
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      border: 3px solid var(--ink);
+      background: #fff;
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+    .meter i { width: 100%; height: var(--fill, 100%); background: var(--sun); border-top: 3px solid var(--ink); transition: height 0.15s ease-out; }
+    .label { font-size: 13px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; }
+    .value { font-family: 'Bagel Fat One', cursive; font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; }
+
+    /* ---------- 文字卡片 ---------- */
+    .card {
+      position: relative;
+      background: #fff;
+      border: var(--line) solid var(--ink);
+      border-radius: 26px;
+      box-shadow: 7px 7px 0 var(--ink);
+      padding: 22px 20px 20px;
+      animation: rise 0.6s 0.4s ease-out both;
+    }
+    .card::before {
+      /* 卡片上贴的一小条胶带 */
+      content: '';
+      position: absolute;
+      top: -14px;
+      left: 50%;
+      width: 92px;
+      height: 26px;
+      margin-left: -46px;
+      background: rgba(255, 210, 63, 0.85);
+      border: 2px dashed var(--ink);
+      border-radius: 4px;
+      transform: rotate(-4deg);
+    }
+    .card p { font-size: clamp(17px, 4.6vw, 20px); line-height: 1.55; font-weight: 500; }
+    .card p + p { margin-top: 14px; }
+    .lead { font-weight: 900 !important; font-size: clamp(20px, 5.6vw, 24px) !important; line-height: 1.3 !important; }
+    mark {
+      background: linear-gradient(transparent 55%, var(--sun) 55%);
+      color: inherit;
+      font-weight: 900;
+      padding: 0 2px;
+    }
+    mark.pink { background: linear-gradient(transparent 55%, #ffb3c6 55%); }
+
+    /* ---------- 动画 ---------- */
+    @keyframes bob {
+      0%, 100% { transform: translateY(0) rotate(-3deg); }
+      50% { transform: translateY(-14px) rotate(3deg); }
+    }
+    @keyframes sniff { to { stroke-dashoffset: -32; } }
+    @keyframes wiggle {
+      0%, 100% { transform: rotate(-10deg) scale(1); }
+      50% { transform: rotate(10deg) scale(1.08); }
+    }
+    @keyframes nom {
+      0% { transform: scale(1); }
+      40% { transform: scale(0.2) rotate(30deg); opacity: 0.3; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+    @keyframes drop { from { opacity: 0; transform: translateY(-40px) rotate(-6deg); } to { opacity: 1; transform: none; } }
+    @keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; } }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
 </head>
 <body>
-  <!-- 占位页：之后把内容换成正式的项目介绍。网址不变，二维码就不用重做 -->
-  <h1>sharkshark</h1>
+  <main>
+    <div class="sky" aria-hidden="true">
+      <!-- 气味路线：从鲨鱼的鼻子弯弯曲曲地通到小虾 -->
+      <svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <path d="M58 30 C 72 28, 64 52, 78 58 S 88 74, 88 84" vector-effect="non-scaling-stroke" />
+      </svg>
+
+      <!-- 鲨鱼气球（带一根线） -->
+      <svg class="shark" viewBox="0 0 220 170" xmlns="http://www.w3.org/2000/svg">
+        <g stroke="#1d2340" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M70 92 C 64 116, 82 132, 64 162" fill="none" stroke-width="3" />
+          <path d="M28 58 L4 30 L12 62 L2 92 L30 72 Z" fill="var(--shark)" />
+          <path d="M92 34 L108 4 L128 36 Z" fill="var(--shark)" />
+          <path d="M24 66 C 40 26, 150 18, 200 56 C 208 62, 208 72, 198 76 C 150 104, 50 104, 24 66 Z" fill="var(--shark)" />
+          <path d="M44 76 C 90 98, 160 94, 198 76 C 150 106, 60 104, 44 76 Z" fill="var(--shark-belly)" stroke-width="0" />
+          <path d="M104 84 L96 112 L124 90 Z" fill="var(--shark)" />
+          <path d="M178 76 Q 186 82 196 75" fill="none" stroke-width="4" />
+          <path d="M180 77 l3 5 l3 -4 l3 4 l3 -5" fill="#fff" stroke-width="2.5" />
+        </g>
+        <circle cx="172" cy="56" r="7" fill="#1d2340" />
+        <circle cx="174.5" cy="53.5" r="2.4" fill="#fff" />
+        <ellipse cx="160" cy="70" rx="9" ry="5" fill="#ff9bb3" opacity="0.7" />
+        <path d="M150 40 q 8 -3 14 1" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity="0.8" />
+      </svg>
+
+      <div class="food" id="food">🍤</div>
+      <div class="bubble" id="nom">NOM!</div>
+    </div>
+
+    <h1><span class="w1">Flying</span><br /><span class="w2">Shark</span></h1>
+
+    <!-- 你只知道这两样：鲨鱼的旋转、离食物多远 -->
+    <div class="hud" aria-label="Shark sensors">
+      <div class="gauge">
+        <div class="dial" id="dial"></div>
+        <div>
+          <div class="label">Rotation</div>
+          <div class="value" id="rot">0°</div>
+        </div>
+      </div>
+      <div class="gauge">
+        <div class="meter"><i id="fill"></i></div>
+        <div>
+          <div class="label">Distance</div>
+          <div class="value" id="dist">3.0m</div>
+        </div>
+      </div>
+    </div>
+
+    <section class="card">
+      <p class="lead">You've been dreaming of becoming a flying shark for years, and now your chance has finally come!</p>
+      <p>Take control of a flying shark and fly around the room in search of food. Just as a shark relies on its sense of smell to track its prey, you'll have to use limited information to get to your food, namely <mark>the shark's rotation</mark> and <mark class="pink">distance from the target</mark>.</p>
+    </section>
+  </main>
+
+  <script>
+    // 仪表盘演示：鲨鱼一边转向一边靠近食物，距离到 0 就"NOM!"，然后换个方向重新来
+    const rotEl = document.getElementById('rot')
+    const dialEl = document.getElementById('dial')
+    const distEl = document.getElementById('dist')
+    const fillEl = document.getElementById('fill')
+    const foodEl = document.getElementById('food')
+    const nomEl = document.getElementById('nom')
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    const START = 3
+    let dist = START
+    let angle = 40
+    let targetAngle = 140
+    let pause = 0
+    let last = performance.now()
+
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000)
+      last = now
+      if (pause > 0) {
+        pause -= dt
+        if (pause <= 0) {
+          dist = START
+          targetAngle = Math.round(Math.random() * 360)
+          nomEl.classList.remove('on')
+        }
+      } else {
+        // 转向：渐入渐出地追目标角度（走最近的那一边）
+        let diff = ((targetAngle - angle + 540) % 360) - 180
+        angle = (angle + diff * Math.min(1, dt * 2.2) + 360) % 360
+        // 方向对准了才往前游；偶尔"闻错"方向，换个目标角度
+        if (Math.abs(diff) < 12) dist = Math.max(0, dist - dt * 0.55)
+        if (Math.random() < dt * 0.35 && dist > 0.6) targetAngle = (targetAngle + (Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 70) + 360) % 360
+        if (dist === 0) {
+          pause = 1.8
+          nomEl.classList.add('on')
+          foodEl.classList.remove('nom')
+          void foodEl.offsetWidth
+          foodEl.classList.add('nom')
+        }
+      }
+      rotEl.textContent = Math.round(angle) + '°'
+      dialEl.style.setProperty('--deg', angle + 'deg')
+      distEl.textContent = dist.toFixed(1) + 'm'
+      fillEl.style.setProperty('--fill', (dist / START) * 100 + '%')
+      requestAnimationFrame(frame)
+    }
+    if (!reduce) requestAnimationFrame(frame)
+  </script>
 </body>
 </html>
