@@ -2,24 +2,35 @@
  * XIAO ESP32S3 Sense - stream Wi-Fi video to a browser on the PC
  *
  * Usage:
- *   1. Put SECRET_SSID / SECRET_PASS in wifi_secrets.h (must be 2.4 GHz Wi-Fi; the PC must be on the same network)
+ *   1. wifi_secrets.h here is a link to ../full_anchor/wifi_secrets.h, so the camera joins the same
+ *      network (eduroam, WPA2 enterprise) and reports to the same server as the shark's Nano.
+ *      If the link is missing, recreate it:  ln -s ../full_anchor/wifi_secrets.h XIAO_Cam_Stream/
  *   2. Arduino IDE: board "XIAO_ESP32S3", Tools -> PSRAM "OPI PSRAM"
- *   3. After uploading, open the Serial Monitor (115200) and open the printed URL in a browser
+ *   3. After uploading, the web app shows the video once server.py hears from the camera.
+ *      The Serial Monitor (115200) also prints the camera's own page address.
  *
  *   http://<IP>/          web page (live video)
  *   http://<IP>:81/stream raw MJPEG stream (for VLC / OBS / Python OpenCV)
  *   http://<IP>/capture   take one JPG
+ *
+ * Every ANNOUNCE_INTERVAL ms it sends "cam,http://<IP>:81/stream" to server.py (UDP port 8000),
+ * which passes it on to the web app.
  */
 
 #include "esp_camera.h"
 #include <WiFi.h>
 #include "wifi_secrets.h"   // defines SECRET_SSID / SECRET_PASS; gitignored
+#include <WiFiUdp.h>
 #include "esp_http_server.h"
 
-// ===================== Set your own Wi-Fi here =====================
-const char *WIFI_SSID = SECRET_SSID;   // set in wifi_secrets.h (not committed)
+// Wi-Fi and server: shared with full_anchor through wifi_secrets.h (not committed)
+const char *WIFI_SSID = SECRET_SSID;
+const char *WIFI_USER = SECRET_USER;   // eduroam username, also used as the identity
 const char *WIFI_PASS = SECRET_PASS;
-// ============================================================
+IPAddress serverIp(SECRET_SERVER_IP);  // the laptop running server.py
+const int SERVER_PORT = 8000;
+const unsigned long ANNOUNCE_INTERVAL = 2000;
+WiFiUDP udp;
 
 // XIAO ESP32S3 Sense camera pins (from Seeed's camera_pins.h)
 #define PWDN_GPIO_NUM  -1
@@ -361,7 +372,7 @@ void setup() {
 
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);  // disable power save for smoother video
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  WiFi.begin(WIFI_SSID, WPA2_AUTH_PEAP, WIFI_USER, WIFI_USER, WIFI_PASS);  // WPA2 enterprise (eduroam)
   Serial.print("Connecting to WiFi");
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
@@ -379,6 +390,18 @@ void setup() {
   Serial.println("========================================");
 }
 
+// Tell server.py where the video stream is. Repeated so a restarted server or a new
+// IP address after reconnecting is picked up.
+void announceStream() {
+  String line = "cam,http://" + WiFi.localIP().toString() + ":81/stream\n";
+  udp.beginPacket(serverIp, SERVER_PORT);
+  udp.write((const uint8_t *)line.c_str(), line.length());
+  udp.endPacket();
+}
+
 void loop() {
-  delay(10000);
+  bool connected = WiFi.status() == WL_CONNECTED;  // the ESP32 reconnects by itself if it drops
+  digitalWrite(LED_PIN, connected ? LOW : HIGH);   // LED on = connected
+  if (connected) announceStream();
+  delay(ANNOUNCE_INTERVAL);
 }

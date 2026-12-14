@@ -4,6 +4,9 @@
 // (100-200 ms gaps), and after a lost packet it held everything for 1-2 s until the
 // resend arrived. With UDP each message goes out right away, and a lost one is simply
 // skipped; the next orientation message arrives 40 ms later anyway.
+//
+// The server also sends lines back on this link: gamepad commands, as "shark,..." lines
+// (see shark.ino). Since this board sends first, eduroam lets the server's replies through.
 
 // Jacob's laptop address on eduroam
 IPAddress server(SECRET_SERVER_IP);
@@ -11,18 +14,17 @@ const int port = 8000;       // server.py listens here
 const int localPort = 8002;  // we listen here for messages from the server
 WiFiUDP udp;
 bool udpStarted = false;
+unsigned long udpRetryAt = 0;  // when to try opening the socket again after a failure
 
-LineBuffer monitorLine;  // line typed into the Serial Monitor, to forward to the server
-
-// Call every loop. Opens the UDP socket the first time, handles each message the server
-// has sent, and forwards lines typed into the Serial Monitor.
-// Returns false if the socket couldn't be opened yet.
-bool updateServer() {
+// Call every loop. Opens the UDP socket when needed and handles each message the server has sent.
+// Never blocks: if the socket can't be opened, it tries again 2 s later.
+void updateServer() {
   if (!udpStarted) {
+    if ((long)(millis() - udpRetryAt) < 0) return;
     if (!udp.begin(localPort)) {
       Serial.println("Couldn't open UDP socket, retrying in 2s");
-      delay(2000);
-      return false;
+      udpRetryAt = millis() + 2000;
+      return;
     }
     udpStarted = true;
     Serial.println("UDP ready");
@@ -38,21 +40,19 @@ bool updateServer() {
     text[n] = '\0';
     if (n > 0) handleLine(text);
   }
+}
 
-  // forward each line typed into the Serial Monitor to the server
-  // (set the Serial Monitor's line ending to "Newline")
-  while (readLine(Serial, monitorLine)) {
-    sendLine(monitorLine.text);
-  }
-
-  return true;
+// Close the socket so updateServer opens a fresh one (after Wi-Fi reconnects).
+void restartServer() {
+  udp.stop();
+  udpStarted = false;
 }
 
 // send one message to the server as a single packet
 // (the newline isn't needed with UDP, but keeps each packet a complete line)
 void sendLine(const char* msg) {
   if (!udpStarted) return;
-  char buf[80];
+  char buf[220];  // room for the shark's state reply, the longest message
   int n = snprintf(buf, sizeof(buf), "%s\n", msg);
   udp.beginPacket(server, port);
   udp.write((const uint8_t*)buf, min(n, (int)sizeof(buf) - 1));
@@ -60,6 +60,10 @@ void sendLine(const char* msg) {
 }
 
 void handleLine(const char* msg) {
+  if (strncmp(msg, "shark,", 6) == 0) {
+    handleSharkPacket(msg + 6);  // gamepad command or heartbeat (shark.ino)
+    return;
+  }
   Serial.print("got: ");
   Serial.println(msg);
 }

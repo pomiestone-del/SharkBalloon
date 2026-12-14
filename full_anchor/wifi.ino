@@ -1,13 +1,22 @@
-// Joining the WPA2 enterprise WiFi network (eduroam) and printing connection info.
+// Joining the WPA2 enterprise WiFi network (eduroam), reconnecting if it drops, and printing connection info.
+// The onboard orange L LED is on while connected.
 
 char ssid[] = SECRET_SSID;    // your WPA2 enterprise network SSID (name)
 char user[] = SECRET_USER;    // your WPA2 enterprise username
 char pass[] = SECRET_PASS;    // your WPA2 enterprise password
 int status = WL_IDLE_STATUS;  // the WiFi radio's status
+unsigned long wifiLastCheck = 0;
+
+// Wi-Fi power-save mode: lower average current, which leaves headroom for motor surges
+// (fewer brownout resets), at the cost of slightly slower replies to the server
+const bool WIFI_LOW_POWER = true;
 
 // Call once from setup(). Blocks until connected, retrying with backoff.
 void connectWifi() {
   Serial.println("Starting WiFi connection attempt");
+  pinMode(LED_BUILTIN, OUTPUT);
+  digitalWrite(LED_BUILTIN, LOW);
+  status = WiFi.status();  // may be called again after the connection dropped
 
   // check for the WiFi module:
   if (WiFi.status() == WL_NO_MODULE) {
@@ -39,6 +48,7 @@ void connectWifi() {
   while (status != WL_CONNECTED) {
     Serial.print("Attempting to connect to WPA SSID: ");
     Serial.println(ssid);
+    if (WIFI_LOW_POWER) WiFi.lowPowerMode();
     WiFi.beginEnterprise(ssid, user, pass);
 
     // poll for up to 20 seconds, printing every status change
@@ -68,9 +78,37 @@ void connectWifi() {
   }
 
   // you're connected now, so print out the data:
+  digitalWrite(LED_BUILTIN, HIGH);
   Serial.print("You're connected to the network");
   printCurrentNet();
   printWifiData();
+}
+
+// Call every loop. Checks the connection once a second; if it dropped, stops the motors
+// (reconnecting blocks the loop, so the motor timing can't run) and reconnects.
+void updateWifi() {
+  if (millis() - wifiLastCheck < 1000) return;
+  wifiLastCheck = millis();
+  if (WiFi.status() == WL_CONNECTED) return;
+
+  Serial.println("WiFi connection lost, stopping motors and reconnecting");
+  stopAll();
+  restartServer();
+  WiFi.disconnect();
+  connectWifi();
+}
+
+// For the Serial Monitor's i command
+void printWifiStatus() {
+  if (WiFi.status() == WL_CONNECTED) {
+    printCurrentNet();
+    printWifiData();
+  } else {
+    Serial.print("WiFi not connected (status ");
+    Serial.print(WiFi.status());
+    Serial.print("), target network: ");
+    Serial.println(ssid);
+  }
 }
 
 void printWifiData() {
