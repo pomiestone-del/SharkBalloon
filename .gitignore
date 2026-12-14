@@ -5,3 +5,5 @@
 *.blend1
 
 */wifi_secrets.h
+
+__pycache__/
