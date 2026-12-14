@@ -414,10 +414,11 @@ void setup() {
   pinMode(LED_PIN, OUTPUT);
   digitalWrite(LED_PIN, HIGH);
 
-  if (!initCamera()) {
-    while (true) delay(1000);
-  }
+  // why the board last restarted: BROWNOUT = supply voltage dipped, PANIC / *WDT = crash or hang
+  Serial.printf("Last reset reason: %d (1 POWERON, 3 SW, 4 PANIC, 5-7 WDT, 9 BROWNOUT)\n", (int)esp_reset_reason());
+  Serial.printf("PSRAM: %u bytes, free heap: %u bytes\n", ESP.getPsramSize(), ESP.getFreeHeap());
 
+  // Wi-Fi first: the eduroam login needs memory and CPU time, so it runs before the camera starts
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);  // disable power save for smoother video
   WiFi.onEvent(onWifiDisconnected, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
@@ -425,6 +426,10 @@ void setup() {
   connectWifi();
   Serial.println("WiFi connected");
   digitalWrite(LED_PIN, LOW);  // LED on = connected
+
+  if (!initCamera()) {
+    while (true) delay(1000);
+  }
 
   startServers();
 
