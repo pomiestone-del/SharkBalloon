@@ -43,25 +43,11 @@ bool updateServer() {
 // send one message to the server; the server splits messages on newlines
 // (one write per message: println would send the text and the newline as two tiny packets,
 // which TCP can hold back and deliver in bursts)
-// void sendLine(const char* msg) {
-//   if (client.connected()) {
-//     char buf[80];
-//     int n = snprintf(buf, sizeof(buf), "%s\n", msg);
-//     client.write((const uint8_t*)buf, min(n, (int)sizeof(buf) - 1));
-//   }
-// }
 void sendLine(const char* msg) {
   if (client.connected()) {
     char buf[80];
     int n = snprintf(buf, sizeof(buf), "%s\n", msg);
-    unsigned long t = millis();
     client.write((const uint8_t*)buf, min(n, (int)sizeof(buf) - 1));
-    unsigned long took = millis() - t;
-    if (took > 20) {
-      Serial.print("slow write: ");
-      Serial.print(took);
-      Serial.println(" ms");
-    }
   }
 }
 
