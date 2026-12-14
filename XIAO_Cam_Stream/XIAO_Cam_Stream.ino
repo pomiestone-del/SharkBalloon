@@ -22,10 +22,11 @@
 #include "wifi_secrets.h"   // defines SECRET_SSID / SECRET_PASS; gitignored
 #include <WiFiUdp.h>
 #include "esp_http_server.h"
+#include "esp_eap_client.h"
 
 // Wi-Fi and server: shared with full_anchor through wifi_secrets.h (not committed)
 const char *WIFI_SSID = SECRET_SSID;
-const char *WIFI_USER = SECRET_USER;   // eduroam username, also used as the identity
+const char *WIFI_USER = SECRET_USER;   // eduroam username
 const char *WIFI_PASS = SECRET_PASS;
 IPAddress serverIp(SECRET_SERVER_IP);  // the laptop running server.py
 const int SERVER_PORT = 8000;
@@ -382,17 +383,26 @@ void scanForNetwork() {
   WiFi.scanDelete();
 }
 
-// Blocks until connected, retrying every 30 s.
+// Blocks until connected. WPA2 enterprise (eduroam, PEAP) sends an "outer identity" in the clear
+// before the real login, and login servers differ in what they accept there. The Nano (WiFiNINA)
+// sends an empty one; this tries the common choices in turn, 20 s each, and prints which works.
 void connectWifi() {
-  while (true) {
-    Serial.printf("Connecting to %s as %s\n", WIFI_SSID, WIFI_USER);
-    WiFi.begin(WIFI_SSID, WPA2_AUTH_PEAP, WIFI_USER, WIFI_USER, WIFI_PASS);  // WPA2 enterprise (eduroam)
+  String realm = strchr(WIFI_USER, '@') ? String(strchr(WIFI_USER, '@')) : String("");
+  String identities[] = {"", "anonymous" + realm, WIFI_USER};
+  for (int attempt = 0;; attempt++) {
+    String identity = identities[attempt % 3];
+    Serial.printf("Connecting to %s as %s, outer identity \"%s\"\n", WIFI_SSID, WIFI_USER, identity.c_str());
+    esp_eap_client_clear_identity();  // so an empty identity doesn't keep the previous attempt's
+    WiFi.begin(WIFI_SSID, WPA2_AUTH_PEAP, identity.c_str(), WIFI_USER, WIFI_PASS);
     unsigned long start = millis();
-    while (millis() - start < 30000) {
-      if (WiFi.status() == WL_CONNECTED) return;
+    while (millis() - start < 20000) {
+      if (WiFi.status() == WL_CONNECTED) {
+        Serial.printf("  connected with outer identity \"%s\"\n", identity.c_str());
+        return;
+      }
       delay(500);
     }
-    Serial.printf("  not connected after 30 s (status %d), retrying\n", WiFi.status());
+    Serial.printf("  not connected after 20 s (status %d), trying the next outer identity\n", WiFi.status());
     WiFi.disconnect();
     delay(1000);
   }
