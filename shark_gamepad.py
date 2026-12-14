@@ -1,8 +1,9 @@
 """
-Shark gamepad control: read the gamepad -> send to the Nano 33 IoT over Wi-Fi
+Shark gamepad control: read the gamepad -> server.py -> the Nano 33 IoT (full_anchor) over Wi-Fi
 
-Run:   python shark_gamepad.py               (default IP 172.20.10.4)
-       python shark_gamepad.py 172.20.10.7   (if the Nano's IP changed; send i over serial to check)
+Run server.py first, then on the same machine:
+       .venv/bin/python shark_gamepad.py
+server.py relays the commands over the Nano's own UDP link, so the Nano's IP isn't needed.
 
 Buttons (Xbox layout):
   Left stick  up = forward   left / right = turn   release = stop (tail recenters)
@@ -12,6 +13,7 @@ Buttons (Xbox layout):
   Ctrl+C to quit (sends an emergency stop on exit)
 
 The script keeps sending heartbeats; if it closes or the link drops for 1.5 s, the Nano stops swimming.
+"No link" means no reply: check that server.py is running and the Nano has connected to it.
 """
 import os
 import queue
@@ -25,14 +27,13 @@ os.environ["SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"] = "1"   # read the gamepad ev
 import pygame
 from pygame._sdl2 import controller
 
-NANO_IP = sys.argv[1] if len(sys.argv) > 1 else "172.20.10.4"
+SERVER = ("127.0.0.1", 8003)   # server.py's gamepad port
 DEADZONE = 0.5           # stick must be pushed past halfway
 MODES = {0: "Stop", 1: "Forward", 2: "Left", 3: "Right"}
 
-# ---------------- Network: UDP, send/receive on a background thread ----------------
+# ---------------- Network: UDP to server.py, send/receive on a background thread ----------------
 # Heartbeat "?" every HEARTBEAT_S; commands carry a sequence number "N<seq>:<letters>".
 # Without an ack from the Nano (a=<seq> in its reply) a command is resent every RESEND_S; the Nano runs each seq only once.
-UDP_PORT = 4210
 RESEND_S = 0.08
 HEARTBEAT_S = 0.3        # heartbeat interval: the Nano stops after 1.5 s of silence, so 0.3 s is plenty; sending more often makes the Wi-Fi module draw more power
 
@@ -67,10 +68,10 @@ def net_worker():
             pending = None
         try:
             if pending and now - last_send >= RESEND_S:
-                sock.sendto(f"N{pending[0]}:{pending[1]}".encode(), (NANO_IP, UDP_PORT))
+                sock.sendto(f"N{pending[0]}:{pending[1]}".encode(), SERVER)
                 last_send = now
             elif not pending and now - last_send >= HEARTBEAT_S:
-                sock.sendto(b"?", (NANO_IP, UDP_PORT))
+                sock.sendto(b"?", SERVER)
                 last_send = now
         except OSError:
             pass
@@ -93,7 +94,7 @@ def send_now(c: str):
     """Used on exit: fire several emergency stops directly"""
     for i in range(5):
         try:
-            sock.sendto(f"N{int(time.time()*1000) % 1000000000}:{c}".encode(), (NANO_IP, UDP_PORT))
+            sock.sendto(f"N{int(time.time()*1000) % 1000000000}:{c}".encode(), SERVER)
         except OSError:
             pass
         time.sleep(0.03)
@@ -119,7 +120,7 @@ def main():
         print("No gamepad found. Connect it (Bluetooth or USB) and run again.")
         return
     print(f"Gamepad: {pad.name}")
-    print(f"Nano: {NANO_IP} (UDP {UDP_PORT})   Ctrl+C to quit\n")
+    print(f"Sending to server.py at {SERVER[0]}:{SERVER[1]}   Ctrl+C to quit\n")
 
     threading.Thread(target=net_worker, daemon=True).start()
 

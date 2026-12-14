@@ -1,36 +1,24 @@
-
-
-// =====================================================================
-//  Shark motion control
+// Shark motion: the tail motor swims / turns, the body motor shifts a weight to tip the head.
 //
-//  Tail motor  D3 -> IN1, D5 -> IN2 (OUT1/OUT2)  swings back and forth => swim / turn
-//  Body motor  D6 -> IN3, D9 -> IN4 (OUT3/OUT4)  shifts weight forward/back => head down / head up
+//   Tail motor  D3 -> IN1, D5 -> IN2 (OUT1/OUT2)  swings back and forth => swim / turn
+//   Body motor  D6 -> IN3, D9 -> IN4 (OUT3/OUT4)  shifts weight forward/back => head down / head up
 //
-//  Serial (115200), single-letter commands:
-//    w = swim forward   a = turn left   d = turn right   x = stop swimming
-//    s or space = emergency stop (tail and body motors stop immediately)
-//    j = head down one step   u = head up one step   0 = weight back to center
-//    + / - = tail power up / down
-//    ? = print state   i = show Wi-Fi status and IP   #P200 + Enter = set a parameter
-//  You can also call demo() in loop() to run a preset sequence.
+// Single-letter commands, typed into the Serial Monitor or sent by the gamepad:
+//   w = swim forward   a = turn left   d = turn right   x = stop swimming
+//   s or space = emergency stop (tail and body motors stop immediately)
+//   j = head down one step   u = head up one step   0 = weight back to center
+//   + / - = tail power up / down
+// Serial Monitor only:  ? = print state   i = show Wi-Fi status and IP   #P200 + Enter = set a parameter
 //
-//  Wi-Fi (Nano 33 IoT): after joining WIFI_SSID the IP is printed on serial; control via:
-//    http://<IP>/cmd?c=w        send one or more command letters (same as above)
-//    http://<IP>/set?k=P&v=200  set a parameter
-//    http://<IP>/state          read state
-//    UDP port 4210: channel used by shark_gamepad.py (more reliable)
-//  Under remote control, if nothing arrives for WEB_FAILSAFE_MS (page closed / link lost), swimming stops.
-// =====================================================================
+// The gamepad (shark_gamepad.py) talks to server.py, which relays its packets here as lines
+// starting with "shark," over the same UDP link as everything else (see server.ino):
+//   "shark,?"              heartbeat / read state
+//   "shark,N<seq>:<cmds>"  e.g. "shark,N12:w"; each seq runs only once (the gamepad script resends if no ack)
+//   "shark,#P200"          set a parameter
+// Each gets the reply "shark,<state>,a=<last seq>", which server.py passes back to the gamepad script.
+// If gamepad control goes quiet for REMOTE_FAILSAFE_MS (script closed / link lost), swimming stops.
 
-#include <WiFiNINA.h>
-#include "wifi_secrets.h"   // defines SECRET_SSID / SECRET_PASS; gitignored
-
-void printWifi();
-
-// ---------- Wi-Fi (same network as the XIAO camera) ----------
-const char* WIFI_SSID = SECRET_SSID;   // set in wifi_secrets.h (not committed)
-const char* WIFI_PASS = SECRET_PASS;
-const unsigned long WEB_FAILSAFE_MS = 1500;
+const unsigned long REMOTE_FAILSAFE_MS = 1500;
 
 // ---------- Pins ----------
 const int TAIL_A = 3;   // IN1
@@ -54,6 +42,23 @@ int PITCH_STEP_MS = 200;  // how long the motor runs per "step" (shortened from 
 int PITCH_MAX_STEPS = 3;  // max steps forward/back, so it doesn't hit the end
 bool SWAP_UP_DOWN = false;     // set to true if head up and head down are swapped
 
+// Call first thing in setup(), so the motor pins are driven low (motors off) right away.
+void startShark() {
+  pinMode(TAIL_A, OUTPUT); pinMode(TAIL_B, OUTPUT);
+  pinMode(BODY_A, OUTPUT); pinMode(BODY_B, OUTPUT);
+  tail(0); body(0);
+  readResetCause();
+}
+
+// Call every loop.
+void updateShark() {
+  handleSharkSerial();
+  checkRemoteFailsafe();
+  updateTail();
+  updateBody();
+  updateRamps();
+}
+
 // =====================================================================
 //  Low level: motor drive
 // =====================================================================
@@ -67,7 +72,7 @@ void driveMotor(int pinA, int pinB, int dir, int power) {
 // ---------- Soft start ----------
 // When a motor turns on, power ramps from 0 to target over SOFT_START_MS ms to cut the start-up current spike
 // (the spike drops the voltage / disturbs ground and makes the Nano reset). Stop and reverse cut power first, then ramp up again.
-// 0 = soft start off. Adjust with #A<ms> over serial / network.
+// 0 = soft start off. Adjust with #A<ms> over serial / the gamepad link.
 int SOFT_START_MS = 25;
 
 const int MOTOR_PIN_A[2] = {TAIL_A, BODY_A};
@@ -106,7 +111,7 @@ void tail(int dir) { setMotor(0, dir * TAIL_POWER); }
 void body(int dir) { setMotor(1, dir * BODY_POWER); }
 
 // =====================================================================
-//  Tail: non-blocking state machine (so serial commands and pitch still work while swinging)
+//  Tail: non-blocking state machine (so commands, pitch, UWB and gyro keep running while swinging)
 // =====================================================================
 enum SwimMode { SWIM_STOP, SWIM_FORWARD, SWIM_LEFT, SWIM_RIGHT };
 SwimMode swimMode = SWIM_STOP;
@@ -244,7 +249,7 @@ void updateBody() {
 }
 
 // =====================================================================
-//  Actions (the interface you call directly)
+//  Actions
 // =====================================================================
 void swimForward() { setSwim(SWIM_FORWARD); }
 void turnLeft()    { setSwim(SWIM_LEFT); }
@@ -253,7 +258,8 @@ void stopSwim()    { setSwim(SWIM_STOP); }
 void headDown()    { setPitch(pitchLevel + 1); }   // weight forward => head down
 void headUp()      { setPitch(pitchLevel - 1); }   // weight back => head up
 void levelOut()    { setPitch(0); }                // weight back to center
-// Emergency stop: cut both motors now and cancel any unfinished pitch move
+// Emergency stop: cut both motors now and cancel any unfinished pitch move.
+// Also called before anything that blocks the loop (e.g. reconnecting Wi-Fi).
 void stopAll() {
   hardStopTail();
   body(0);
@@ -264,24 +270,8 @@ void stopAll() {
   pitchTarget = pitchLevel;
 }
 
-// "wait" that keeps the state machines running during actions; use instead of delay()
-void wait(unsigned long ms) {
-  unsigned long t0 = millis();
-  while (millis() - t0 < ms) { updateTail(); updateBody(); updateRamps(); }
-}
-
-// Example preset sequence: forward -> head down (dive) -> left -> head up -> right -> stop
-void demo() {
-  swimForward();            wait(6000);
-  setPitch(2);              wait(4000);   // dive
-  turnLeft();               wait(6000);
-  setPitch(-2);             wait(4000);   // surface
-  turnRight();              wait(6000);
-  levelOut(); stopSwim();   wait(3000);
-}
-
 // =====================================================================
-//  Serial commands
+//  State and parameters
 // =====================================================================
 void printStatus() {
   const char* names[] = {"Stop", "Forward", "Left", "Right"};
@@ -301,6 +291,12 @@ void readResetCause() {
   else if (rc & PM_RCAUSE_EXT)   resetCause = "EXT";
   else if (rc & PM_RCAUSE_WDT)   resetCause = "WDT";
   else if (rc & PM_RCAUSE_SYST)  resetCause = "SYST";
+}
+
+// Call once Serial is up, to show the commands and why the board last reset.
+void printSharkHelp() {
+  Serial.println("Shark ready: w forward, a left, d right, x stop, s E-stop | j head down, u head up, 0 level | +/- power");
+  Serial.print("Last reset cause: "); Serial.println(resetCause);
 }
 
 // Machine-readable state: m=mode pt=target step pl=current step, then parameters; u=uptime (s) rc=last reset cause
@@ -338,7 +334,7 @@ void applyParam(char key, long v) {
   if (TURN_SWING_MS > TURN_PUSH_MS) TURN_SWING_MS = TURN_PUSH_MS;   // small swing can't exceed big swing, or it would pass center
 }
 
-// Run one command letter; returns true if known (shared by serial and network)
+// Run one command letter; returns true if known (shared by the Serial Monitor and the gamepad)
 bool runCommand(char c) {
   switch (c) {
     case 'w': swimForward(); break;
@@ -357,12 +353,15 @@ bool runCommand(char c) {
   return true;
 }
 
+// =====================================================================
+//  Serial Monitor commands
+// =====================================================================
 char paramBuf[12];
 int  paramLen = -1;   // -1 = not reading a parameter
-bool webControl = false;          // whether the current action came from the network (failsafe only applies to network control)
-unsigned long lastWebMs = 0;
+bool remoteControl = false;       // whether the current action came from the gamepad (failsafe only applies to gamepad control)
+unsigned long lastRemoteMs = 0;
 
-void handleSerial() {
+void handleSharkSerial() {
   while (Serial.available()) {
     char c = Serial.read();
 
@@ -380,9 +379,9 @@ void handleSerial() {
 
     if (c == '#') { paramLen = 0; continue; }
     if (c == '?') { printState(); continue; }
-    if (c == 'i') { printWifi(); continue; }
+    if (c == 'i') { printWifiStatus(); continue; }
     if (runCommand(c)) {
-      webControl = false;                      // serial takes over, no failsafe
+      remoteControl = false;                   // serial takes over, no failsafe
       printStatus();
       printState();
     }
@@ -390,224 +389,42 @@ void handleSerial() {
 }
 
 // =====================================================================
-//  Wi-Fi network interface
+//  Gamepad packets (relayed by server.py; called from handleLine in server.ino)
 // =====================================================================
-WiFiServer server(80);
-WiFiUDP udp;
-const unsigned int UDP_PORT = 4210;   // gamepad script sends commands over UDP: more reliable and lower latency than HTTP
-bool serverStarted = false;
-unsigned long lastWifiTry = 0;
+long lastRemoteSeq = -1;
 
-void connectWifi(unsigned long timeoutMs) {
-  Serial.print("Connecting to Wi-Fi: "); Serial.println(WIFI_SSID);
-  unsigned long t0 = millis();
-  WiFi.lowPowerMode();     // Wi-Fi power-save mode: lower average current, leaves headroom for motor surges (slightly more latency)
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
-  while (WiFi.status() != WL_CONNECTED && millis() - t0 < timeoutMs) delay(200);
-  if (WiFi.status() == WL_CONNECTED) {
-    server.begin();
-    udp.begin(UDP_PORT);
-    serverStarted = true;
-    Serial.println("========================================");
-    Serial.print("Wi-Fi connected, Nano IP: "); Serial.println(WiFi.localIP());
-    Serial.println("Use this IP in the gamepad script: python shark_gamepad.py <IP>");
-    Serial.println("========================================");
-  } else {
-    Serial.println("Wi-Fi not connected; serial control only for now (will retry automatically)");
-  }
-}
+// p is the line with its "shark," prefix already removed
+void handleSharkPacket(const char* p) {
+  lastRemoteMs = millis();                     // any packet counts as a heartbeat
 
-// Serial i: show Wi-Fi status and IP
-void printWifi() {
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.print("Wi-Fi connected: "); Serial.print(WIFI_SSID);
-    Serial.print(", IP: "); Serial.print(WiFi.localIP());
-    Serial.print(", RSSI "); Serial.print(WiFi.RSSI()); Serial.println(" dBm");
-  } else {
-    Serial.print("Wi-Fi not connected (status "); Serial.print(WiFi.status());
-    Serial.print("), target network: "); Serial.println(WIFI_SSID);
-  }
-}
-
-// %XX decoding
-int hexVal(char h) {
-  if (h >= '0' && h <= '9') return h - '0';
-  if (h >= 'a' && h <= 'f') return h - 'a' + 10;
-  if (h >= 'A' && h <= 'F') return h - 'A' + 10;
-  return -1;
-}
-String urlDecode(const String& in) {
-  String out;
-  for (unsigned int i = 0; i < in.length(); i++) {
-    char c = in[i];
-    if (c == '%' && i + 2 < in.length() + 0 && hexVal(in[i + 1]) >= 0 && hexVal(in[i + 2]) >= 0) {
-      out += (char)(hexVal(in[i + 1]) * 16 + hexVal(in[i + 2]));
-      i += 2;
-    } else {
-      out += c;
-    }
-  }
-  return out;
-}
-
-// get one parameter from "a=1&b=2"
-String queryArg(const String& query, const char* name) {
-  String key = String(name) + "=";
-  int start = 0;
-  while (start < (int)query.length()) {
-    int amp = query.indexOf('&', start);
-    if (amp < 0) amp = query.length();
-    if (query.startsWith(key, start)) return urlDecode(query.substring(start + key.length(), amp));
-    start = amp + 1;
-  }
-  return "";
-}
-
-void handleWeb() {
-  if (!serverStarted) return;
-  WiFiClient client = server.available();
-  if (!client) return;
-
-  // read the first line: GET /cmd?c=w HTTP/1.1
-  String line;
-  unsigned long t0 = millis();
-  while (client.connected() && millis() - t0 < 300) {
-    if (!client.available()) continue;
-    char c = client.read();
-    if (c == '\n') break;
-    if (c != '\r' && line.length() < 120) line += c;
-  }
-  // the remaining headers aren't needed; drain them
-  while (client.available()) client.read();
-
-  int sp1 = line.indexOf(' '), sp2 = line.indexOf(' ', sp1 + 1);
-  String target = (sp1 > 0 && sp2 > sp1) ? line.substring(sp1 + 1, sp2) : "/";
-  int q = target.indexOf('?');
-  String path  = q >= 0 ? target.substring(0, q) : target;
-  String query = q >= 0 ? target.substring(q + 1) : "";
-
-  int status = 200;
-  lastWebMs = millis();                         // any request counts as "remote still alive"
-  if (path == "/cmd") {
-    String cmds = queryArg(query, "c");
-    for (unsigned int i = 0; i < cmds.length(); i++) {
-      if (runCommand(cmds[i])) webControl = true;
-    }
-  } else if (path == "/set") {
-    String k = queryArg(query, "k"), v = queryArg(query, "v");
-    if (k.length() == 1 && v.length() > 0) applyParam(k[0], v.toInt());
-    else status = 400;
-  } else if (path != "/state" && path != "/") {
-    status = 404;
-  }
-
-  char buf[180];
-  stateString(buf, sizeof buf);
-  client.print("HTTP/1.1 ");
-  client.print(status);
-  client.println(status == 200 ? " OK" : " Error");
-  client.println("Content-Type: text/plain");
-  client.println("Access-Control-Allow-Origin: *");   // allow cross-origin access (e.g. from the XIAO page)
-  client.println("Cache-Control: no-store");
-  client.println("Connection: close");
-  client.println();
-  client.println(buf);
-  delay(1);
-  client.stop();
-}
-
-// UDP command packets:
-//   "?"              heartbeat / read state
-//   "N<seq>:<cmds>"  e.g. "N12:w"; each seq runs only once (the gamepad script resends if no ack)
-//   "#P200"          set a parameter
-// Every packet gets a state line back, including the last executed seq as a=<seq>
-long lastUdpSeq = -1;
-
-void handleUdp() {
-  if (!serverStarted) return;
-  int n = udp.parsePacket();
-  if (n <= 0) return;
-  char buf[40];
-  int len = udp.read(buf, sizeof(buf) - 1);
-  if (len < 0) len = 0;
-  buf[len] = 0;
-  lastWebMs = millis();                         // any packet counts as a heartbeat
-
-  if (buf[0] == 'N') {
-    char* colon = strchr(buf, ':');
+  if (p[0] == 'N') {
+    const char* colon = strchr(p, ':');
     if (colon) {
-      long seq = atol(buf + 1);
-      if (seq != lastUdpSeq) {                  // resent packets are not executed twice
-        lastUdpSeq = seq;
-        for (char* c = colon + 1; *c; c++) {
-          if (runCommand(*c)) webControl = true;
+      long seq = atol(p + 1);
+      if (seq != lastRemoteSeq) {              // resent packets are not executed twice
+        lastRemoteSeq = seq;
+        for (const char* c = colon + 1; *c; c++) {
+          if (runCommand(*c)) remoteControl = true;
         }
       }
     }
-  } else if (buf[0] == '#' && len >= 3) {
-    applyParam(buf[1], atol(buf + 2));
+  } else if (p[0] == '#' && strlen(p) >= 3) {
+    applyParam(p[1], atol(p + 2));
   }
 
   char state[180];
   stateString(state, sizeof state);
   char out[200];
-  snprintf(out, sizeof out, "%s,a=%ld", state, lastUdpSeq);
-  udp.beginPacket(udp.remoteIP(), udp.remotePort());
-  udp.write((const uint8_t*)out, strlen(out));
-  udp.endPacket();
+  snprintf(out, sizeof out, "shark,%s,a=%ld", state, lastRemoteSeq);
+  sendLine(out);
 }
 
-// Onboard orange L LED shows Wi-Fi: solid = connected, fast blink = not connected
-void updateWifiLed() {
-  bool on = (WiFi.status() == WL_CONNECTED) ? true : ((millis() / 150) % 2);
-  digitalWrite(LED_BUILTIN, on);
-}
-
-void checkWebFailsafe() {
-  if (webControl && millis() - lastWebMs > WEB_FAILSAFE_MS) {
-    webControl = false;
+void checkRemoteFailsafe() {
+  if (remoteControl && millis() - lastRemoteMs > REMOTE_FAILSAFE_MS) {
+    remoteControl = false;
     if (swimMode != SWIM_STOP) {
       stopSwim();
-      Serial.println("Remote control lost, stopping swim (failsafe)");
+      Serial.println("Gamepad control lost, stopping swim (failsafe)");
     }
   }
-  // Wi-Fi lost: retry every 5 s while not swimming (reconnecting blocks for a few seconds; remote-controlled actions have already stopped via failsafe)
-  if (WiFi.status() != WL_CONNECTED && swimMode == SWIM_STOP && millis() - lastWifiTry > 5000) {
-    lastWifiTry = millis();
-    serverStarted = false;
-    connectWifi(8000);
-  }
-}
-
-// =====================================================================
-void setup() {
-  pinMode(TAIL_A, OUTPUT); pinMode(TAIL_B, OUTPUT);
-  pinMode(BODY_A, OUTPUT); pinMode(BODY_B, OUTPUT);
-  tail(0); body(0);
-
-  Serial.begin(115200);   // set the Serial Monitor to 115200 too
-  unsigned long t0 = millis();
-  while (!Serial && millis() - t0 < 2000) {}   // Nano 33 IoT has native USB: wait briefly for the Serial Monitor (won't hang without a PC)
-  Serial.println("Shark ready: w forward, a left, d right, x stop, s E-stop | j head down, u head up, 0 level | +/- power");
-
-  pinMode(LED_BUILTIN, OUTPUT);
-  readResetCause();
-  Serial.print("Last reset cause: "); Serial.println(resetCause);
-  connectWifi(15000);
-  lastWifiTry = millis();
-  printState();
-}
-
-void loop() {
-  handleSerial();
-  handleWeb();
-  handleUdp();
-  updateWifiLed();
-  checkWebFailsafe();
-  updateTail();
-  updateBody();
-  updateRamps();
-
-  // To run the preset sequence automatically, uncomment the line below (and comment out the lines above):
-  // demo();
 }

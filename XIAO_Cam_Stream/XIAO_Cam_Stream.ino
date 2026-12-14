@@ -2,24 +2,37 @@
  * XIAO ESP32S3 Sense - stream Wi-Fi video to a browser on the PC
  *
  * Usage:
- *   1. Put SECRET_SSID / SECRET_PASS in wifi_secrets.h (must be 2.4 GHz Wi-Fi; the PC must be on the same network)
+ *   1. wifi_secrets.h here is a link to ../full_anchor/wifi_secrets.h, so the camera joins the same
+ *      network (eduroam, WPA2 enterprise) and reports to the same server as the shark's Nano.
+ *      If the link is missing, recreate it:  ln -s ../full_anchor/wifi_secrets.h XIAO_Cam_Stream/
  *   2. Arduino IDE: board "XIAO_ESP32S3", Tools -> PSRAM "OPI PSRAM"
- *   3. After uploading, open the Serial Monitor (115200) and open the printed URL in a browser
+ *      Use the esp32 boards package 3.3.x (Boards Manager). With 4.0.0 the eduroam login never
+ *      completes (AUTH_EXPIRE / HANDSHAKE_TIMEOUT), even though 4.0.0 compiles the sketch fine.
+ *   3. After uploading, the web app shows the video once server.py hears from the camera.
+ *      The Serial Monitor (115200) also prints the camera's own page address.
  *
  *   http://<IP>/          web page (live video)
  *   http://<IP>:81/stream raw MJPEG stream (for VLC / OBS / Python OpenCV)
  *   http://<IP>/capture   take one JPG
+ *
+ * Every ANNOUNCE_INTERVAL ms it sends "cam,http://<IP>:81/stream" to server.py (UDP port 8000),
+ * which passes it on to the web app.
  */
 
 #include "esp_camera.h"
 #include <WiFi.h>
-#include "wifi_secrets.h"   // defines SECRET_SSID / SECRET_PASS; gitignored
+#include "wifi_secrets.h"   // SECRET_SSID / SECRET_USER / SECRET_PASS / SECRET_SERVER_IP; gitignored
+#include <WiFiUdp.h>
 #include "esp_http_server.h"
 
-// ===================== Set your own Wi-Fi here =====================
-const char *WIFI_SSID = SECRET_SSID;   // set in wifi_secrets.h (not committed)
+// Wi-Fi and server: shared with full_anchor through wifi_secrets.h (not committed)
+const char *WIFI_SSID = SECRET_SSID;
+const char *WIFI_USER = SECRET_USER;   // eduroam username
 const char *WIFI_PASS = SECRET_PASS;
-// ============================================================
+IPAddress serverIp(SECRET_SERVER_IP);  // the laptop running server.py
+const int SERVER_PORT = 8000;
+const unsigned long ANNOUNCE_INTERVAL = 2000;
+WiFiUDP udp;
 
 // XIAO ESP32S3 Sense camera pins (from Seeed's camera_pins.h)
 #define PWDN_GPIO_NUM  -1
@@ -349,26 +362,49 @@ static bool initCamera() {
   return true;
 }
 
+// Print why the connection failed or dropped, e.g. AUTH_FAIL (wrong login) or NO_AP_FOUND
+void onWifiDisconnected(arduino_event_id_t event, arduino_event_info_t info) {
+  uint8_t reason = info.wifi_sta_disconnected.reason;
+  Serial.printf("  disconnected, reason %u (%s)\n", reason, WiFi.disconnectReasonName((wifi_err_reason_t)reason));
+}
+
+// Blocks until connected (eduroam: WPA2 enterprise, PEAP), retrying every 30 s.
+// The outer identity is left empty, as the Nano's WiFiNINA does; NYU's eduroam accepts that.
+void connectWifi() {
+  while (true) {
+    Serial.printf("Connecting to %s as %s\n", WIFI_SSID, WIFI_USER);
+    WiFi.begin(WIFI_SSID, WPA2_AUTH_PEAP, "", WIFI_USER, WIFI_PASS);
+    unsigned long start = millis();
+    while (millis() - start < 30000) {
+      if (WiFi.status() == WL_CONNECTED) return;
+      delay(500);
+    }
+    Serial.println("  not connected after 30 s, retrying");
+    WiFi.disconnect();
+    delay(1000);
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   delay(1500);  // wait for serial
   pinMode(LED_PIN, OUTPUT);
   digitalWrite(LED_PIN, HIGH);
 
+  // why the board last restarted: BROWNOUT = supply voltage dipped, PANIC / *WDT = crash or hang
+  Serial.printf("Last reset reason: %d (1 POWERON, 3 SW, 4 PANIC, 5-7 WDT, 9 BROWNOUT, 11 USB = upload / Serial Monitor)\n", (int)esp_reset_reason());
+
+  // Wi-Fi first: the eduroam login needs memory and CPU time, so it runs before the camera starts
+  WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);  // disable power save for smoother video
+  WiFi.onEvent(onWifiDisconnected, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+  connectWifi();
+  Serial.println("WiFi connected");
+  digitalWrite(LED_PIN, LOW);  // LED on = connected
+
   if (!initCamera()) {
     while (true) delay(1000);
   }
-
-  WiFi.mode(WIFI_STA);
-  WiFi.setSleep(false);  // disable power save for smoother video
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
-  Serial.print("Connecting to WiFi");
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
-  }
-  Serial.println("\nWiFi connected");
-  digitalWrite(LED_PIN, LOW);  // LED on = connected
 
   startServers();
 
@@ -379,6 +415,18 @@ void setup() {
   Serial.println("========================================");
 }
 
+// Tell server.py where the video stream is. Repeated so a restarted server or a new
+// IP address after reconnecting is picked up.
+void announceStream() {
+  String line = "cam,http://" + WiFi.localIP().toString() + ":81/stream\n";
+  udp.beginPacket(serverIp, SERVER_PORT);
+  udp.write((const uint8_t *)line.c_str(), line.length());
+  udp.endPacket();
+}
+
 void loop() {
-  delay(10000);
+  bool connected = WiFi.status() == WL_CONNECTED;  // the ESP32 reconnects by itself if it drops
+  digitalWrite(LED_PIN, connected ? LOW : HIGH);   // LED on = connected
+  if (connected) announceStream();
+  delay(ANNOUNCE_INTERVAL);
 }

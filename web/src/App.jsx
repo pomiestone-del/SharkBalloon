@@ -1,10 +1,11 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import * as THREE from 'three'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Bounds, OrbitControls, useGLTF } from '@react-three/drei'
 import { useArduinoSocket } from './useArduinoSocket'
 import { parseOrientation } from './orientation'
 import { parseUwb } from './uwb'
+import { parseCamera } from './camera'
 
 const UWB_TAG = 'TAG00001' // the tag whose distance is shown
 
@@ -24,8 +25,15 @@ export default function App() {
   const orientationRef = useRef(null) // latest orientation from the Arduino, a THREE.Quaternion
   const lastLineRef = useRef(null) // the "last message" text on screen
   const distanceRef = useRef(null) // the distance text on screen
+  const [cameraUrl, setCameraUrl] = useState(null) // the camera's video stream, once it has announced itself
 
   const connected = useArduinoSocket((line) => {
+    const cam = parseCamera(line)
+    if (cam) {
+      setCameraUrl(cam) // arrives every 2 s; React skips the re-render when it hasn't changed
+      return
+    }
+
     // messages can arrive dozens of times a second, so update refs, not React state
     if (lastLineRef.current) lastLineRef.current.textContent = line
     const q = orientationRef.current ?? new THREE.Quaternion()
@@ -58,7 +66,10 @@ export default function App() {
         <div>
           last message: <span ref={lastLineRef}>none yet</span>
         </div>
+        <div>camera: {cameraUrl ?? 'not seen yet'}</div>
       </div>
+
+      {cameraUrl && <img className="camera" src={cameraUrl} alt="Shark camera" />}
     </>
   )
 }
