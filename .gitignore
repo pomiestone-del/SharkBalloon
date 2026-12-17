@@ -8,3 +8,6 @@
 
 __pycache__/
 stickers/
+
+# backup of other firmware read off a board (may contain WiFi logins)
+*_backup.bin

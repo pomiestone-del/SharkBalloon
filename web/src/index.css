@@ -12,6 +12,9 @@ body,
   left: 12px;
   font: 14px/1.5 ui-monospace, Menlo, monospace;
   color: #cfe3f0;
+  background: rgb(11 29 42 / 0.7); /* keeps the text readable over a bright sky */
+  padding: 6px 10px;
+  border-radius: 6px;
   pointer-events: none;
 }
 
