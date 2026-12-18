@@ -15,19 +15,19 @@ function Shark({ orientationRef }) {
   return <primitive ref={ref} object={scene} />;
 }
 
-// The panel with the 3D shark, seen from its side with its nose pointing right
+// The panel with the 3D shark, seen from its side with its nose pointing right.
+// The canvas is see-through, so only the shark shows.
 export default function SharkPanel({ orientationRef }) {
   return (
-    <section className="orientation">
+    <section className="panel right orientation">
       <Canvas camera={{ position: [-10, 2, 3] }}>
-        <ambientLight intensity={2} />
-        <directionalLight position={[-3, 5, 2]} intensity={4} />
+        <ambientLight intensity={2.5} />
+        <directionalLight position={[-3, 5, 2]} intensity={7} />
         {/* Bounds moves the camera so the whole shark fits in the panel, whatever size it was exported at */}
-        <Bounds fit clip margin={0.9}>
+        <Bounds fit clip margin={1.05}>
           <Shark orientationRef={orientationRef} />
         </Bounds>
       </Canvas>
-      <h2>Orientation</h2>
     </section>
   );
 }

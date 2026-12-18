@@ -64,48 +64,50 @@ export default function Gamepad() {
   });
 
   return (
-    <section className="gamepad">
-      <svg viewBox="0 0 412 375" role="img" aria-label="Gamepad">
-        <path className="shadow" d={BODY} transform="translate(0 15)" />
-        <path className="body" d={BODY} />
-        <path className="grips" d="M48 203L126 274M354 203L276 274" />
+    <section className="panel left">
+      <div className="gamepad">
+        <svg viewBox="0 0 412 375" role="img" aria-label="Gamepad">
+          <path className="shadow" d={BODY} transform="translate(0 15)" />
+          <path className="body" d={BODY} />
+          <path className="grips" d="M48 203L126 274M354 203L276 274" />
 
-        {/* triggers and bumpers */}
-        <path {...button(6)} className="button outside" d={TRIGGER} transform="translate(123 35)" />
-        <path {...button(7)} className="button outside" d={TRIGGER} transform="translate(256 35)" />
-        <rect {...button(4)} className="button outside" x="112" y="82" width="34" height="11" rx="5.5" />
-        <rect {...button(5)} className="button outside" x="256" y="82" width="34" height="11" rx="5.5" />
+          {/* triggers and bumpers */}
+          <path {...button(6)} className="button outside" d={TRIGGER} transform="translate(123 35)" />
+          <path {...button(7)} className="button outside" d={TRIGGER} transform="translate(256 35)" />
+          <rect {...button(4)} className="button outside" x="112" y="82" width="34" height="11" rx="5.5" />
+          <rect {...button(5)} className="button outside" x="256" y="82" width="34" height="11" rx="5.5" />
 
-        {/* the two small middle buttons */}
-        <circle {...button(8)} cx="172" cy="164" r="8.5" />
-        <circle {...button(9)} cx="232" cy="164" r="8.5" />
+          {/* the two small middle buttons */}
+          <circle {...button(8)} cx="172" cy="164" r="8.5" />
+          <circle {...button(9)} cx="232" cy="164" r="8.5" />
 
-        <circle className="body" cx="157" cy="225" r="30.5" />
-        <circle className="body" cx="288" cy="162" r="30.5" />
-        {PETALS.map(({ button: i, x, y, turn }) => (
-          <path
-            key={i}
-            {...button(i)}
-            d={PETAL}
-            transform={`translate(${x} ${y}) rotate(${turn})`}
-          />
-        ))}
+          <circle className="body" cx="157" cy="225" r="30.5" />
+          <circle className="body" cx="288" cy="162" r="30.5" />
+          {PETALS.map(({ button: i, x, y, turn }) => (
+            <path
+              key={i}
+              {...button(i)}
+              d={PETAL}
+              transform={`translate(${x} ${y}) rotate(${turn})`}
+            />
+          ))}
 
-        {STICKS.map(({ button: i, x, y }, side) => (
-          <g key={i}>
-            <circle className="body" cx={x} cy={y} r="30.5" />
-            <g
-              ref={(stick) => {
-                sticks.current[side] = stick;
-              }}
-            >
-              <circle {...button(i)} cx={x} cy={y} r="23" />
+          {STICKS.map(({ button: i, x, y }, side) => (
+            <g key={i}>
+              <circle className="body" cx={x} cy={y} r="30.5" />
+              <g
+                ref={(stick) => {
+                  sticks.current[side] = stick;
+                }}
+              >
+                <circle {...button(i)} cx={x} cy={y} r="23" />
+              </g>
             </g>
-          </g>
-        ))}
-      </svg>
-      {/* browsers hide a gamepad from the page until one of its buttons is pressed */}
-      {!found && <p>press a button to connect</p>}
+          ))}
+        </svg>
+        {/* browsers hide a gamepad from the page until one of its buttons is pressed */}
+        {!found && <p>press a button to connect</p>}
+      </div>
     </section>
   );
 }

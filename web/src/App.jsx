@@ -9,7 +9,7 @@ import Background from "./Background";
 import Static from "./Static";
 import Gamepad from "./Gamepad";
 
-const UWB_TAG = "TAG00001"; // the tag the prey is wearing
+const UWB_TAG = "TAG00001"; // the tag the target is wearing
 const CM_PER_FOOT = 30.48;
 
 export default function App() {
@@ -32,8 +32,8 @@ export default function App() {
     if (uwb?.tag === UWB_TAG && distanceRef.current) {
       distanceRef.current.textContent =
         uwb.cm === null
-          ? "prey out of range"
-          : `${Math.round(uwb.cm / CM_PER_FOOT)} ft to prey`;
+          ? "out of range"
+          : `${Math.round(uwb.cm / CM_PER_FOOT)} ft`;
     }
   });
 
@@ -42,29 +42,38 @@ export default function App() {
       <Background orientationRef={orientationRef} />
 
       <main className="layout">
-        <div className={connected ? "server online" : "server"}>
-          server {connected ? "online" : "offline"}
-        </div>
+        <h1 className="title">Shark Stream!!!</h1>
 
-        <h1 className="title">Shark Stream</h1>
+        <div className="frame">
+          <section className="panel left">
+            <h2>Server Status</h2>
+            <div className={connected ? "server-status online" : "server-status"}>
+              {connected ? "✓ Connected" : "✕ Disconnected"}
+            </div>
+          </section>
 
-        <div className="camera">
-          <Static />
-          {cameraUrl && (
-            // covers the static; if the stream breaks, the static shows again until the camera's next announcement retries it
-            <img
-              src={cameraUrl}
-              alt="Live view from the shark"
-              onError={() => setCameraUrl(null)}
-            />
-          )}
-          <div className="distance" ref={distanceRef}>
-            looking for prey
+          <section className="panel right">
+            <h2>Distance to Target</h2>
+            <div className="distance" ref={distanceRef}>
+              --
+            </div>
+          </section>
+
+          <Gamepad />
+          <SharkPanel orientationRef={orientationRef} />
+
+          <div className="camera">
+            <Static />
+            {cameraUrl && (
+              // covers the static; if the stream breaks, the static shows again until the camera's next announcement retries it
+              <img
+                src={cameraUrl}
+                alt="Live view from the shark"
+                onError={() => setCameraUrl(null)}
+              />
+            )}
           </div>
         </div>
-
-        <Gamepad />
-        <SharkPanel orientationRef={orientationRef} />
       </main>
     </>
   );

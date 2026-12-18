@@ -1,9 +1,12 @@
 /* Sizes come from a 1920 x 1080 design. --u is one design pixel, scaled to fit the window,
-   so calc(100 * var(--u)) is "100 px in the design". */
+   so calc(100 * var(--u)) is "100 px in the design". 1640 rather than 1920 because the
+   frame doesn't reach the sides, so narrow windows can show it a bit bigger. */
 :root {
-  --u: min(100vw / 1920, 100vh / 1080);
+  --u: min(100vw / 1640, 100vh / 1080);
   --title-font: "Bangers", system-ui, sans-serif;
-  --text-font: Inter, system-ui, sans-serif;
+  --text-font: "Roboto Mono", ui-monospace, monospace;
+  --navy: #000148;
+  --line: calc(20 * var(--u)); /* thickness of the white frame and circle */
 }
 
 html,
@@ -11,6 +14,7 @@ body,
 #root {
   margin: 0;
   height: 100%;
+  overflow: hidden;
   background: #1d6fb0; /* until the underwater view loads */
 }
 
@@ -19,69 +23,121 @@ body,
   inset: 0;
 }
 
+/* the whole design, kept at 1920 x 1080 proportions in the middle of the window */
 .layout {
-  position: relative;
-  height: 100%;
-  overflow: hidden;
-  font-family: var(--text-font);
-}
-
-.server {
   position: absolute;
-  left: calc(40 * var(--u));
-  top: calc(52 * var(--u));
-  box-sizing: border-box;
-  width: calc(308 * var(--u));
-  height: calc(57 * var(--u));
-  padding-left: calc(28 * var(--u));
-  display: flex;
-  align-items: center;
-  gap: calc(10 * var(--u));
-  font-size: calc(33 * var(--u));
-  color: #ff8a80;
-  background: #5f5f5f;
-}
-
-.server.online {
-  color: #1ee03c;
-}
-
-.server::before {
-  content: "";
-  width: calc(27 * var(--u));
-  height: calc(27 * var(--u));
-  border-radius: 50%;
-  background: currentColor;
+  left: 50%;
+  top: 50%;
+  width: calc(1920 * var(--u));
+  height: calc(1080 * var(--u));
+  transform: translate(-50%, -50%);
+  font-family: var(--text-font);
+  color: #fff;
 }
 
 .title {
   position: absolute;
   left: 50%;
-  top: calc(132 * var(--u));
+  top: calc(118 * var(--u));
   transform: translate(-50%, -50%);
   margin: 0;
-  font: 400 calc(130 * var(--u)) / 1 var(--title-font);
-  letter-spacing: 0.03em;
+  font: 400 calc(150 * var(--u)) / 1 var(--title-font);
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: #fff;
-  -webkit-text-stroke: calc(14 * var(--u)) #0b1f4d; /* thick navy outline */
-  paint-order: stroke fill; /* draws the outline behind the white, so the letters keep their full shape */
+  color: #8cdbff;
+  -webkit-text-stroke: calc(40 * var(--u)) #000282; /* thick navy outline */
+  paint-order: stroke fill; /* draws the outline behind the fill, so the letters keep their full shape */
 }
 
+/* the white rounded frame with the four panels, split across the middle by a white line */
+.frame {
+  position: absolute;
+  left: calc(172 * var(--u));
+  top: calc(216 * var(--u));
+  width: calc(1576 * var(--u));
+  height: calc(814 * var(--u));
+  box-sizing: border-box;
+  border: var(--line) solid #fff;
+  border-radius: calc(130 * var(--u));
+  /* no overflow: hidden here: clipping the camera circle left a faint line where its white ring
+     meets the frame's white border. Unclipped, the ring simply draws over the border. */
+  background: rgb(
+    0 1 72 / 0.6
+  ); /* navy, letting a little of the water through */
+  display: grid;
+  /* left panels | the circle | right panels; the circle is as wide as the frame is tall */
+  grid-template-columns: 1fr calc(814 * var(--u)) 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+.frame::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: calc(16 * var(--u));
+  transform: translateY(-50%);
+  background: #fff;
+}
+
+.panel {
+  position: relative; /* above the dividing line */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+
+.panel.left {
+  grid-column: 1;
+  padding-left: 30px;
+}
+
+.panel.right {
+  grid-column: 3;
+  padding-right: 30px;
+}
+
+.panel h2 {
+  margin: 0 0 calc(4 * var(--u));
+  font-size: calc(26 * var(--u));
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.server-status {
+  font-size: calc(38 * var(--u));
+  color: #f00;
+}
+
+.server-status.online {
+  color: #1ee03c;
+}
+
+.distance {
+  font-size: calc(
+    48 * var(--u)
+  ); /* small enough for "out of range" to fit on one line */
+  white-space: nowrap;
+}
+
+/* the camera circle sits over the middle of the frame, its white ring lining up with the frame's edge */
 .camera {
   position: absolute;
+  z-index: 1;
   left: 50%;
-  bottom: calc(23 * var(--u));
+  top: calc(-1 * var(--line));
   transform: translateX(-50%);
-  width: calc(798 * var(--u));
-  height: calc(798 * var(--u));
+  width: calc(814 * var(--u));
+  height: calc(814 * var(--u));
+  box-sizing: border-box;
+  border: var(--line) solid #fff;
   border-radius: 50%;
   overflow: hidden;
-  display: grid;
-  place-items: center;
-  font-size: calc(64 * var(--u));
-  color: #fff;
   background: #5f5f5f;
 }
 
@@ -107,27 +163,10 @@ body,
   pointer-events: none;
 }
 
-.distance {
-  position: absolute;
-  z-index: 1; /* above the vignette */
-  top: calc(30 * var(--u));
-  font-size: calc(48 * var(--u));
-  color: #f00;
-}
-
-/* keeps the red readable on top of the video or the static */
-.distance {
-  text-shadow:
-    0 0 calc(4 * var(--u)) #000,
-    0 0 calc(10 * var(--u)) #000;
-}
-
 .gamepad {
-  position: absolute;
-  left: calc(104 * var(--u));
-  bottom: calc(23 * var(--u));
-  width: calc(412 * var(--u));
-  height: calc(375 * var(--u));
+  position: relative;
+  width: calc(350 * var(--u));
+  aspect-ratio: 412 / 375; /* the drawing's own shape */
 }
 
 .gamepad svg {
@@ -157,69 +196,32 @@ body,
   stroke: #000;
 }
 
-/* triggers and bumpers sit above the controller, on the background, so they're outlined in white */
+/* triggers and bumpers sit above the controller, on the navy, so they're outlined in white */
 .gamepad .button.outside {
   stroke: #fff;
 }
 
 .gamepad p {
   position: absolute;
-  left: calc(126 * var(--u)); /* in the gap between the grips */
-  top: calc(305 * var(--u));
-  width: calc(150 * var(--u));
+  left: 30.6%; /* in the gap between the grips */
+  top: 81.3%;
+  width: 36.4%;
   margin: 0;
   text-align: center;
-  font-size: calc(19 * var(--u));
-  color: #fff;
-  text-shadow: 0 0 calc(6 * var(--u)) rgb(0 30 60 / 0.9);
-}
-
-.orientation {
-  position: absolute;
-  right: calc(125 * var(--u));
-  bottom: calc(57 * var(--u));
-  width: calc(618 * var(--u));
-  height: calc(407 * var(--u));
-  background: rgb(165 165 165 / 0.55);
-}
-
-.orientation h2 {
-  position: absolute;
-  top: calc(56 * var(--u));
-  width: 100%;
-  margin: 0;
-  text-align: center;
-  font-size: calc(64 * var(--u));
-  font-weight: 400;
+  font-size: calc(14 * var(--u));
   line-height: 1.2;
-  color: #000;
-  pointer-events: none;
 }
 
-/* tall windows, like a phone: one column, with everything scaled to the width */
-@media (max-aspect-ratio: 1/1) {
-  :root {
-    --u: calc(100vw / 860);
-  }
-
-  .layout {
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: calc(32 * var(--u));
-    padding: calc(32 * var(--u)) 0;
-    box-sizing: border-box;
-  }
-
-  .layout > * {
-    position: relative;
-    inset: auto;
-    transform: none;
-    flex-shrink: 0;
-  }
-
-  .title {
-    font-size: calc(62 * var(--u));
-  }
+/* the 3D shark fills its panel, with nothing behind it but the navy */
+.orientation {
+  box-sizing: border-box; /* counts the panel's padding inside its size, so the shark stays clear of it */
+  width: 100%;
+  height: 100%;
+  /* a faint white glow behind the shark so it stands out; centred where the shark is drawn, inside the padding */
+  background: radial-gradient(
+      ellipse 50% 40% at center,
+      rgb(0 1 72 / 0.78),
+      transparent
+    )
+    content-box no-repeat;
 }
