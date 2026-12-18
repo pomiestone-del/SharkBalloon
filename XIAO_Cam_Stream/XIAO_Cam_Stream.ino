@@ -1,11 +1,15 @@
 /*
- * XIAO ESP32S3 Sense - stream Wi-Fi video to a browser on the PC
+ * Stream Wi-Fi video to a browser on the PC.
+ * Works on the XIAO ESP32S3 Sense and the AI Thinker ESP32-CAM; the camera pins are chosen
+ * automatically from the board selected in the Arduino IDE.
  *
  * Usage:
  *   1. wifi_secrets.h here is a link to ../full_anchor/wifi_secrets.h, so the camera joins the same
  *      network (sandbox370, WPA2 password) and reports to the same server as the shark's Nano.
  *      If the link is missing, recreate it:  ln -s ../full_anchor/wifi_secrets.h XIAO_Cam_Stream/
- *   2. Arduino IDE: board "XIAO_ESP32S3", Tools -> PSRAM "OPI PSRAM"
+ *   2. Arduino IDE, depending on the board:
+ *      XIAO:      board "XIAO_ESP32S3", Tools -> PSRAM "OPI PSRAM"
+ *      ESP32-CAM: board "AI Thinker ESP32-CAM" (PSRAM is already on, there is no menu for it)
  *      esp32 boards package 3.3.x is known to work. (4.0.0 broke the old eduroam login; untested
  *      with a plain password network.)
  *   3. After uploading, the web app shows the video once server.py hears from the camera.
@@ -33,6 +37,7 @@ const int SERVER_PORT = 8000;
 const unsigned long ANNOUNCE_INTERVAL = 2000;
 WiFiUDP udp;
 
+#if CONFIG_IDF_TARGET_ESP32S3
 // XIAO ESP32S3 Sense camera pins (from Seeed's camera_pins.h)
 #define PWDN_GPIO_NUM  -1
 #define RESET_GPIO_NUM -1
@@ -52,6 +57,31 @@ WiFiUDP udp;
 #define PCLK_GPIO_NUM  13
 
 #define LED_PIN 21  // onboard user LED (lit when LOW)
+
+#elif CONFIG_IDF_TARGET_ESP32
+// AI Thinker ESP32-CAM camera pins (from Espressif's camera_pins.h)
+#define PWDN_GPIO_NUM  32
+#define RESET_GPIO_NUM -1
+#define XCLK_GPIO_NUM  0
+#define SIOD_GPIO_NUM  26
+#define SIOC_GPIO_NUM  27
+#define Y9_GPIO_NUM    35
+#define Y8_GPIO_NUM    34
+#define Y7_GPIO_NUM    39
+#define Y6_GPIO_NUM    36
+#define Y5_GPIO_NUM    21
+#define Y4_GPIO_NUM    19
+#define Y3_GPIO_NUM    18
+#define Y2_GPIO_NUM    5
+#define VSYNC_GPIO_NUM 25
+#define HREF_GPIO_NUM  23
+#define PCLK_GPIO_NUM  22
+
+#define LED_PIN 33  // small red LED on the back (lit when LOW); the bright flash LED is pin 4
+
+#else
+#error "Select XIAO_ESP32S3 or AI Thinker ESP32-CAM in Tools -> Board"
+#endif
 
 static httpd_handle_t web_httpd = NULL;     // port 80: web page + capture
 static httpd_handle_t stream_httpd = NULL;  // port 81: video stream
@@ -339,7 +369,7 @@ static bool initCamera() {
     config.fb_count = 2;
     config.fb_location = CAMERA_FB_IN_PSRAM;
   } else {
-    Serial.println("WARNING: no PSRAM detected! Set Tools -> PSRAM to OPI PSRAM");
+    Serial.println("WARNING: no PSRAM detected! (XIAO: set Tools -> PSRAM to OPI PSRAM)");
     config.frame_size = FRAMESIZE_QVGA;
     config.jpeg_quality = 15;
     config.fb_count = 1;
