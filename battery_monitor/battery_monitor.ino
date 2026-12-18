@@ -9,7 +9,7 @@
  *
  * wifi_secrets.h is a link to ../full_anchor/wifi_secrets.h. Board: "SparkFun ESP32 Thing Plus C".
  * The page address is printed on the Serial Monitor (115200).
- * (http://sharkbattery.local is set up too, but did not resolve on eduroam.)
+ * (http://sharkbattery.local is set up too, but did not resolve on eduroam; may work on sandbox370.)
  */
 #include <ESPmDNS.h>
 #include <WebServer.h>
@@ -102,7 +102,7 @@ void setup() {
   WiFi.mode(WIFI_STA);
   while (WiFi.status() != WL_CONNECTED) {
     Serial.println("Connecting to WiFi...");
-    WiFi.begin(SECRET_SSID, WPA2_AUTH_PEAP, "", SECRET_USER, SECRET_PASS);
+    WiFi.begin(SECRET_SSID, SECRET_PASS);
     if (WiFi.waitForConnectResult(30000) != WL_CONNECTED) WiFi.disconnect();
   }
   MDNS.begin("sharkbattery");

@@ -3,11 +3,11 @@
  *
  * Usage:
  *   1. wifi_secrets.h here is a link to ../full_anchor/wifi_secrets.h, so the camera joins the same
- *      network (eduroam, WPA2 enterprise) and reports to the same server as the shark's Nano.
+ *      network (sandbox370, WPA2 password) and reports to the same server as the shark's Nano.
  *      If the link is missing, recreate it:  ln -s ../full_anchor/wifi_secrets.h XIAO_Cam_Stream/
  *   2. Arduino IDE: board "XIAO_ESP32S3", Tools -> PSRAM "OPI PSRAM"
- *      Use the esp32 boards package 3.3.x (Boards Manager). With 4.0.0 the eduroam login never
- *      completes (AUTH_EXPIRE / HANDSHAKE_TIMEOUT), even though 4.0.0 compiles the sketch fine.
+ *      esp32 boards package 3.3.x is known to work. (4.0.0 broke the old eduroam login; untested
+ *      with a plain password network.)
  *   3. After uploading, the web app shows the video once server.py hears from the camera.
  *      The Serial Monitor (115200) also prints the camera's own page address.
  *
@@ -21,13 +21,12 @@
 
 #include "esp_camera.h"
 #include <WiFi.h>
-#include "wifi_secrets.h"   // SECRET_SSID / SECRET_USER / SECRET_PASS / SECRET_SERVER_IP; gitignored
+#include "wifi_secrets.h"   // SECRET_SSID / SECRET_PASS / SECRET_SERVER_IP; gitignored
 #include <WiFiUdp.h>
 #include "esp_http_server.h"
 
 // Wi-Fi and server: shared with full_anchor through wifi_secrets.h (not committed)
 const char *WIFI_SSID = SECRET_SSID;
-const char *WIFI_USER = SECRET_USER;   // eduroam username
 const char *WIFI_PASS = SECRET_PASS;
 IPAddress serverIp(SECRET_SERVER_IP);  // the laptop running server.py
 const int SERVER_PORT = 8000;
@@ -368,12 +367,11 @@ void onWifiDisconnected(arduino_event_id_t event, arduino_event_info_t info) {
   Serial.printf("  disconnected, reason %u (%s)\n", reason, WiFi.disconnectReasonName((wifi_err_reason_t)reason));
 }
 
-// Blocks until connected (eduroam: WPA2 enterprise, PEAP), retrying every 30 s.
-// The outer identity is left empty, as the Nano's WiFiNINA does; NYU's eduroam accepts that.
+// Blocks until connected (WPA2 with a password), retrying every 30 s.
 void connectWifi() {
   while (true) {
-    Serial.printf("Connecting to %s as %s\n", WIFI_SSID, WIFI_USER);
-    WiFi.begin(WIFI_SSID, WPA2_AUTH_PEAP, "", WIFI_USER, WIFI_PASS);
+    Serial.printf("Connecting to %s\n", WIFI_SSID);
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
     unsigned long start = millis();
     while (millis() - start < 30000) {
       if (WiFi.status() == WL_CONNECTED) return;

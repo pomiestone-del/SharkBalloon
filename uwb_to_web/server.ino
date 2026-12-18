@@ -1,6 +1,6 @@
 // TCP connection to the Python server: connecting, receiving lines, sending lines.
 
-// Jacob's laptop address on eduroam
+// Jacob's laptop address on the WiFi network (sandbox370)
 IPAddress server(SECRET_SERVER_IP);
 WiFiClient client;
 // local python server
