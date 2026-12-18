@@ -7,8 +7,6 @@
 # gamepad script; every other line is forwarded to every connected browser.
 # The camera sends "cam,<stream url>" every few seconds; browsers get the latest one, so the
 # web app knows where to load the video from.
-# The gamepad's commands go out on the Arduino's own link (to the address its packets come
-# from), because eduroam blocks connections to the Arduino that it didn't start itself.
 # UDP rather than TCP so a lost packet is just skipped instead of holding up every
 # message behind it (which made the shark freeze for 1-2 s).
 # Run with:  .venv/bin/python server.py

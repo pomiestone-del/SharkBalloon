@@ -1,8 +1,7 @@
-// Joining the WPA2 enterprise WiFi network (eduroam) and printing connection info.
+// Joining the WPA2 WiFi network (sandbox370) and printing connection info.
 
-char ssid[] = SECRET_SSID;    // your WPA2 enterprise network SSID (name)
-char user[] = SECRET_USER;    // your WPA2 enterprise username
-char pass[] = SECRET_PASS;    // your WPA2 enterprise password
+char ssid[] = SECRET_SSID;    // your WPA2 network SSID (name)
+char pass[] = SECRET_PASS;    // your WPA2 network password
 int status = WL_IDLE_STATUS;  // the WiFi radio's status
 
 // Call once from setup(). Blocks until connected, retrying with backoff.
@@ -23,7 +22,7 @@ void connectWifi() {
     Serial.println("Please upgrade the firmware");
   }
 
-  // is eduroam visible, and how strong is it? (scan before connecting so it can't disrupt the connection)
+  // is the network visible, and how strong is it? (scan before connecting so it can't disrupt the connection)
   int n = WiFi.scanNetworks();
   for (int i = 0; i < n; i++) {
     if (strcmp(WiFi.SSID(i), ssid) == 0) {
@@ -39,7 +38,7 @@ void connectWifi() {
   while (status != WL_CONNECTED) {
     Serial.print("Attempting to connect to WPA SSID: ");
     Serial.println(ssid);
-    WiFi.beginEnterprise(ssid, user, pass);
+    WiFi.begin(ssid, pass);
 
     // poll for up to 20 seconds, printing every status change
     unsigned long start = millis();

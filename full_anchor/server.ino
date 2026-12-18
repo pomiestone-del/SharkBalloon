@@ -6,9 +6,9 @@
 // skipped; the next orientation message arrives 40 ms later anyway.
 //
 // The server also sends lines back on this link: gamepad commands, as "shark,..." lines
-// (see shark.ino). Since this board sends first, eduroam lets the server's replies through.
+// (see shark.ino). Since this board sends first, the network lets the server's replies through.
 
-// Jacob's laptop address on eduroam
+// Jacob's laptop address on the WiFi network (sandbox370)
 IPAddress server(SECRET_SERVER_IP);
 const int port = 8000;       // server.py listens here
 const int localPort = 8002;  // we listen here for messages from the server
