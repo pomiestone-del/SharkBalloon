@@ -165,7 +165,7 @@ body,
 
 .gamepad {
   position: relative;
-  width: calc(350 * var(--u));
+  width: calc(310 * var(--u)); /* leaves room for the button below it */
   aspect-ratio: 412 / 375; /* the drawing's own shape */
 }
 
@@ -210,6 +210,63 @@ body,
   text-align: center;
   font-size: calc(14 * var(--u));
   line-height: 1.2;
+}
+
+/* the keys and what they do, shown in place of the gamepad in keyboard mode */
+.keyboard {
+  display: grid;
+  gap: calc(10 * var(--u));
+  font-size: calc(22 * var(--u));
+}
+
+.keyboard div {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+}
+
+.keyboard span {
+  margin-left: calc(6 * var(--u));
+}
+
+.keyboard kbd {
+  box-sizing: border-box;
+  min-width: calc(36 * var(--u));
+  padding: calc(3 * var(--u)) calc(8 * var(--u));
+  border: calc(2 * var(--u)) solid #fff;
+  border-radius: calc(8 * var(--u));
+  font: inherit;
+  text-align: center;
+}
+
+.keyboard kbd.held {
+  background: #f00;
+}
+
+.control-toggle {
+  margin-top: calc(14 * var(--u));
+  padding: calc(6 * var(--u)) calc(18 * var(--u));
+  border: calc(3 * var(--u)) solid #fff;
+  border-radius: calc(30 * var(--u));
+  background: var(--navy);
+  color: #fff;
+  font: calc(20 * var(--u)) var(--text-font);
+  cursor: pointer;
+}
+
+.control-toggle:hover:enabled {
+  background: #fff;
+  color: var(--navy);
+}
+
+.control-toggle:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.control-note {
+  margin: calc(4 * var(--u)) 0 0;
+  font-size: calc(14 * var(--u));
 }
 
 /* the 3D shark fills its panel, with nothing behind it but the navy */

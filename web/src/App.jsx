@@ -8,6 +8,7 @@ import SharkPanel from "./SharkPanel";
 import Background from "./Background";
 import Static from "./Static";
 import Gamepad from "./Gamepad";
+import Keyboard from "./Keyboard";
 
 const UWB_TAG = "TAG00001"; // the tag the target is wearing
 const CM_PER_FOOT = 30.48;
@@ -17,7 +18,20 @@ export default function App() {
   const distanceRef = useRef(null); // the distance text on screen
   const [cameraUrl, setCameraUrl] = useState(null); // the camera's video stream, once it has announced itself
 
-  const connected = useArduinoSocket((line) => {
+  const [control, setControl] = useState("gamepad"); // who steers: "gamepad", "keyboard" (this computer's) or "other" (another computer's)
+  const ackRef = useRef(null); // number of the last keyboard command the shark has run
+
+  const { connected, send } = useArduinoSocket((line) => {
+    if (line.startsWith("control,")) {
+      setControl(line.slice("control,".length));
+      return;
+    }
+    if (line.startsWith("shark,")) {
+      // the shark's reply to a keyboard command, ending in a=<command number>
+      ackRef.current = Number(line.split(",a=")[1]);
+      return;
+    }
+
     const cam = parseCamera(line);
     if (cam) {
       setCameraUrl(cam); // arrives every 2 s; React skips the re-render when it hasn't changed
@@ -36,6 +50,9 @@ export default function App() {
           : `${Math.round(uwb.cm / CM_PER_FOOT)} ft`;
     }
   });
+
+  // if the server connection drops, the server goes back to the gamepad too
+  const keyboardOn = connected && control === "keyboard";
 
   return (
     <>
@@ -59,7 +76,21 @@ export default function App() {
             </div>
           </section>
 
-          <Gamepad />
+          <section className="panel left">
+            {keyboardOn ? <Keyboard send={send} ackRef={ackRef} /> : <Gamepad />}
+            <button
+              className="control-toggle"
+              disabled={!connected}
+              onClick={() =>
+                send(keyboardOn ? "control,gamepad" : "control,keyboard")
+              }
+            >
+              {keyboardOn ? "Use gamepad" : "Use keyboard"}
+            </button>
+            {connected && control === "other" && (
+              <p className="control-note">another computer is steering</p>
+            )}
+          </section>
           <SharkPanel orientationRef={orientationRef} />
 
           <div className="camera">
