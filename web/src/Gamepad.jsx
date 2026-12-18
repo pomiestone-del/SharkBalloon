@@ -71,10 +71,10 @@ export default function Gamepad() {
         <path className="grips" d="M48 203L126 274M354 203L276 274" />
 
         {/* triggers and bumpers */}
-        <path {...button(6)} d={TRIGGER} transform="translate(123 35)" />
-        <path {...button(7)} d={TRIGGER} transform="translate(256 35)" />
-        <rect {...button(4)} x="112" y="82" width="34" height="11" rx="5.5" />
-        <rect {...button(5)} x="256" y="82" width="34" height="11" rx="5.5" />
+        <path {...button(6)} className="button outside" d={TRIGGER} transform="translate(123 35)" />
+        <path {...button(7)} className="button outside" d={TRIGGER} transform="translate(256 35)" />
+        <rect {...button(4)} className="button outside" x="112" y="82" width="34" height="11" rx="5.5" />
+        <rect {...button(5)} className="button outside" x="256" y="82" width="34" height="11" rx="5.5" />
 
         {/* the two small middle buttons */}
         <circle {...button(8)} cx="172" cy="164" r="8.5" />

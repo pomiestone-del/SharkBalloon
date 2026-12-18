@@ -4,8 +4,9 @@ import { useArduinoSocket } from "./useArduinoSocket";
 import { parseOrientation } from "./orientation";
 import { parseUwb } from "./uwb";
 import { parseCamera } from "./camera";
-import Sky from "./Sky";
 import SharkPanel from "./SharkPanel";
+import Background from "./Background";
+import Static from "./Static";
 import Gamepad from "./Gamepad";
 
 const UWB_TAG = "TAG00001"; // the tag the prey is wearing
@@ -38,19 +39,19 @@ export default function App() {
 
   return (
     <>
-      <Sky />
+      <Background orientationRef={orientationRef} />
 
       <main className="layout">
         <div className={connected ? "server online" : "server"}>
           server {connected ? "online" : "offline"}
         </div>
 
-        <h1 className="title">Flying Shark Stream!!!</h1>
+        <h1 className="title">Shark Stream</h1>
 
         <div className="camera">
-          Camera feed
+          <Static />
           {cameraUrl && (
-            // if the stream breaks, go back to the placeholder; the camera's next announcement retries it
+            // covers the static; if the stream breaks, the static shows again until the camera's next announcement retries it
             <img
               src={cameraUrl}
               alt="Live view from the shark"
