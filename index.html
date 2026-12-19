@@ -58,22 +58,24 @@
     /* Team photo, uncropped. Cards are placed in % of the photo, under each face */
     .team { position: relative; width: min(100%, 460px); margin: 0 auto; container-type: inline-size; }
     .team img { display: block; width: 100%; height: auto; }
-    .card { position: absolute; padding: 1.4cqw 1.6cqw; background: rgba(3, 44, 75, 0.86); }
-    .casey { left: 1.5%; top: 54%; width: 35.5%; }
-    .jacob { left: 38.5%; top: 50.5%; width: 32%; }
-    .yulan { left: 72%; top: 50.5%; width: 26.5%; }
-    .who { font-size: 6cqw; line-height: 1.1; -webkit-text-stroke-width: 0; }
+    /* No boxes: text sits on the photo with the poster's navy outline */
+    .card { position: absolute; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+    .casey { left: 5%; top: 54.5%; }
+    .jacob { left: 39.5%; top: 50%; }
+    .yulan { left: 71.5%; top: 51%; }
+    .who { font-size: 5.4cqw; line-height: 1; margin-bottom: 0.8cqw; -webkit-text-stroke: 5px var(--ink); }
     .card a {
       display: block;
-      padding: 1.3cqw 0;
-      font-size: max(16px, 4.2cqw);
+      width: fit-content;
+      padding: 0.8cqw 0;
+      font-size: max(16px, 4cqw);
       font-weight: 600;
-      line-height: 1.1;
+      line-height: 1;
+      letter-spacing: 0.02em;
       color: #fff;
-      text-decoration-thickness: 1px;
-      text-underline-offset: 3px;
+      text-decoration: none;
     }
-    .card a:hover, .card a:focus-visible { color: var(--ink); background: var(--ice); outline: none; }
+    .card a:hover, .card a:focus-visible { color: #ffd23f; outline: none; }
   </style>
 </head>
 <body>
