@@ -3,6 +3,14 @@ import * as THREE from 'three'
 const DEG = Math.PI / 180
 const euler = new THREE.Euler()
 
+// The board sits in the shark facing its tail, so when the nose goes up the board reads it as going down,
+// and leaning left reads as leaning right. This reverses both. Turning left or right is the same either way.
+// If the board is ever mounted facing the nose, remove the calls to this.
+function faceNose(q) {
+  q.x = -q.x
+  q.z = -q.z
+}
+
 // Reads an orientation message from the Arduino into `target` (a THREE.Quaternion).
 // Returns false for any other kind of line, which is ignored.
 //
@@ -22,12 +30,14 @@ export function parseOrientation(line, target) {
     // yaw turns around up (Y), pitch around the side axis (X), roll around the nose (Z)
     euler.set(pitch * DEG, yaw * DEG, roll * DEG, 'YXZ')
     target.setFromEuler(euler)
+    faceNose(target)
     return true
   }
 
   if (kind === 'q' && v.length === 4) {
     const [w, x, y, z] = v
     target.set(x, y, z, w).normalize()
+    faceNose(target)
     return true
   }
 
