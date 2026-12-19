@@ -4,102 +4,106 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Flying Shark</title>
+  <meta name="theme-color" content="#054e93" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Grandstander:wght@500;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Handjet:wght@400;600&display=swap" rel="stylesheet" />
   <style>
+    :root {
+      --blue: #054e93;      /* poster background */
+      --ink: #032c4b;       /* title outline */
+      --ice: #d8f3ff;       /* title fill */
+    }
     * { box-sizing: border-box; margin: 0; }
     body {
-      min-height: 100dvh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 28px 22px;
-      font-family: 'Grandstander', 'Comic Sans MS', cursive;
+      font-family: 'Handjet', ui-monospace, monospace;
       color: #fff;
-      background: linear-gradient(#0f3550, #082033);
+      background: var(--blue);
+      overflow-x: hidden;
     }
-    main { width: min(100%, 520px); }
-    h1 {
-      font-family: 'Pacifico', cursive;
-      font-weight: 400;
-      font-size: clamp(48px, 15vw, 80px);
-      line-height: 1.3;
-      color: #ffd23f;
-      margin-bottom: 20px;
-    }
-    p { font-size: clamp(17px, 4.6vw, 20px); line-height: 1.6; font-weight: 500; }
-    p + p { margin-top: 14px; }
-    .lead { font-weight: 800; }
+    main { width: min(100%, 860px); margin: 0 auto; padding-bottom: 48px; }
 
-    /* Team */
-    h2 {
-      font-family: 'Pacifico', cursive;
+    /* Poster art: its blue melts into the page at the edges */
+    .hero { display: block; width: 100%; height: auto; }
+    @media (max-width: 860px) {
+      .hero { mask-image: linear-gradient(#000 88%, transparent); -webkit-mask-image: linear-gradient(#000 88%, transparent); }
+    }
+    @media (min-width: 861px) {
+      .hero {
+        mask-image: linear-gradient(#000 88%, transparent), linear-gradient(90deg, transparent, #000 5% 95%, transparent);
+        mask-composite: intersect;
+      }
+    }
+
+    .text { padding: 12px 24px 0; }
+    .text p { font-size: clamp(22px, 5.8vw, 28px); line-height: 1.3; letter-spacing: 0.01em; max-width: 34em; }
+    .text p + p { margin-top: 0.8em; }
+
+    h2, .shout, .who {
+      font-family: 'Bangers', Impact, sans-serif;
       font-weight: 400;
-      font-size: clamp(34px, 10vw, 48px);
-      line-height: 1.4;
-      color: #ffd23f;
-      margin: 44px 0 14px;
+      color: var(--ice);
+      -webkit-text-stroke: 0.2em var(--ink);
+      paint-order: stroke fill;
+      letter-spacing: 0.03em;
+    }
+    .shout { font-size: clamp(30px, 8.6vw, 50px) !important; transform: rotate(-3deg); transform-origin: left; padding: 0.2em 0 0 0.1em; }
+    h2 {
+      font-size: clamp(60px, 18vw, 112px);
+      line-height: 1;
+      margin: 40px 0 18px;
       text-align: center;
+      transform: rotate(-5deg);
     }
-    .photo {
+
+    /* Team photo, uncropped. Cards are placed in % of the photo, under each face */
+    .team { position: relative; container-type: inline-size; }
+    .team img { display: block; width: 100%; height: auto; }
+    .card { position: absolute; padding: 1.4cqw 1.6cqw; background: rgba(3, 44, 75, 0.86); }
+    .casey { left: 1.5%; top: 54%; width: 35.5%; }
+    .jacob { left: 38.5%; top: 50.5%; width: 32%; }
+    .yulan { left: 72%; top: 50.5%; width: 26.5%; }
+    .who { font-size: 7cqw; line-height: 1.1; -webkit-text-stroke-width: 0; }
+    .card a {
       display: block;
-      width: min(100%, 380px);
-      height: auto;
-      aspect-ratio: 1;
-      margin: 0 auto;
-      border-radius: 50%;
-      border: 5px solid #ffd23f;
+      padding: 1.3cqw 0;
+      font-size: max(15px, 3.9cqw);
+      line-height: 1.1;
+      color: #fff;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
     }
-    /* Names sit under the photo in the same left-to-right order */
-    .names {
-      display: flex;
-      justify-content: space-around;
-      width: min(100%, 380px);
-      margin: 12px auto 26px;
-      font-weight: 800;
-      font-size: 18px;
-    }
-    .person { padding: 18px 0; border-top: 2px solid rgba(255, 255, 255, 0.2); }
-    h3 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
-    .person a {
-      display: block;
-      width: fit-content;
-      max-width: 100%;
-      padding: 8px 0;
-      font-size: 17px;
-      overflow-wrap: anywhere;
-      color: #8fd3ff;
-      text-underline-offset: 4px;
-    }
-    .person a:hover, .person a:focus-visible { color: #ffd23f; }
+    .card a:hover, .card a:focus-visible { color: var(--ink); background: var(--ice); outline: none; }
   </style>
 </head>
 <body>
   <main>
-    <h1>Flying Shark 🦈</h1>
-    <p class="lead">You've been dreaming of becoming a flying shark for years, and now your chance has finally come!</p>
-    <p>Take control of a flying shark and fly around the room in search of food. Just as a shark relies on its sense of smell to track its prey, you'll have to use limited information to get to your food, namely the shark's rotation and distance from the target.</p>
+    <h1><img class="hero" src="hero.jpg" width="1389" height="1041" alt="Flying Shark!!" /></h1>
+
+    <div class="text">
+      <p>You've been dreaming of becoming a flying shark for years, and now your chance has finally come! Take control of a flying shark and fly around the room in search of food. Just as a shark relies on its sense of smell to track its prey, you'll have to use limited information to get to your food, namely the shark's rotation and distance from the target.</p>
+      <p class="shout">Come and become a flying shark!!!</p>
+    </div>
 
     <h2>Our Team</h2>
-    <img class="photo" src="team.jpg" width="900" height="900" alt="Team photo, left to right: Casey, Jacob and Yulan" />
-    <div class="names" aria-hidden="true"><span>Casey</span><span>Jacob</span><span>Yulan</span></div>
-
-    <section class="person">
-      <h3>Casey Hanyu Zhang</h3>
-      <a href="https://www.instagram.com/pomiestone/" target="_blank" rel="noopener">Instagram: @pomiestone</a>
-      <a href="https://casey.kitchen" target="_blank" rel="noopener">casey.kitchen</a>
-    </section>
-    <section class="person">
-      <h3>Jacob</h3>
-      <a href="https://www.instagram.com/jacob.feit.mann/" target="_blank" rel="noopener">Instagram: @jacob.feit.mann</a>
-      <a href="https://jacobfm.com" target="_blank" rel="noopener">jacobfm.com</a>
-      <a href="mailto:jacobfeitmann@gmail.com">jacobfeitmann@gmail.com</a>
-    </section>
-    <section class="person">
-      <h3>Yulan</h3>
-      <!-- Add Yulan's links here -->
-    </section>
+    <div class="team">
+      <img src="team.jpg" width="1489" height="2000" alt="Team photo on a screen, left to right: Casey, Jacob and Yulan" />
+      <section class="card casey">
+        <h3 class="who">Casey Hanyu Zhang</h3>
+        <a href="https://www.instagram.com/pomiestone/" target="_blank" rel="noopener" aria-label="Casey on Instagram, @pomiestone">@pomiestone</a>
+        <a href="https://casey.kitchen" target="_blank" rel="noopener">casey.kitchen</a>
+      </section>
+      <section class="card jacob">
+        <h3 class="who">Jacob</h3>
+        <a href="https://www.instagram.com/jacob.feit.mann/" target="_blank" rel="noopener" aria-label="Jacob on Instagram, @jacob.feit.mann">@jacob.feit.mann</a>
+        <a href="https://jacobfm.com" target="_blank" rel="noopener">jacobfm.com</a>
+        <a href="mailto:jacobfeitmann@gmail.com">jacobfeitmann<wbr>@gmail.com</a>
+      </section>
+      <section class="card yulan">
+        <h3 class="who">Yulan</h3>
+        <!-- Add Yulan's links here -->
+      </section>
+    </div>
   </main>
 </body>
 </html>
