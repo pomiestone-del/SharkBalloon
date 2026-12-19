@@ -8,7 +8,7 @@ server.py relays the commands over the Nano's own UDP link, so the Nano's IP isn
 Buttons (Xbox layout):
   Left stick  up = forward   left / right = turn   release = stop (tail recenters)
   D-pad       up = head up   down = head down
-  A = weight back to center   B = emergency stop
+  B = emergency stop
   LB / RB = tail power -10 / +10
   Ctrl+C to quit (sends an emergency stop on exit)
 
@@ -128,7 +128,6 @@ def main():
     edge_buttons = {                           # sent once on press
         B.CONTROLLER_BUTTON_DPAD_UP: "u",
         B.CONTROLLER_BUTTON_DPAD_DOWN: "j",
-        B.CONTROLLER_BUTTON_A: "0",
         B.CONTROLLER_BUTTON_B: "s",
         B.CONTROLLER_BUTTON_LEFTSHOULDER: "-",
         B.CONTROLLER_BUTTON_RIGHTSHOULDER: "+",

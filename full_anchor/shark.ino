@@ -6,8 +6,9 @@
 // Single-letter commands, typed into the Serial Monitor or sent by the gamepad:
 //   w = swim forward   a = turn left   d = turn right   x = stop swimming
 //   s or space = emergency stop (tail and body motors stop immediately)
-//   j = head down one step   u = head up one step   0 = weight back to center
+//   j = head down one step   u = head up one step
 //   + / - = tail power up / down
+//   ] / [ = swim more to the right / left (changes RIGHT_PUSH_PERCENT by 5)
 // Serial Monitor only:  ? = print state   i = show Wi-Fi status and IP   #P200 + Enter = set a parameter
 //
 // The gamepad (shark_gamepad.py) talks to server.py, which relays its packets here as lines
@@ -29,11 +30,13 @@ const int BODY_B = 9;   // IN4
 // ---------- Tail parameters (swim / turn) ----------
 int TAIL_POWER   = 200;   // power 0-255
 int PUSH_MS      = 120;   // drive time per tail stroke
+int RIGHT_PUSH_PERCENT = 120; // swimming forward: how long right pushes last compared to left ones. The tail moves more easily to
+                              // the left, so equal pushes drift left. 100 = equal, bigger = more to the right
 int REST_MS      = 400;   // pause after each stroke (smaller = faster swinging)
 int TURN_PUSH_MS   = 100; // turning: drive time from center out to "far left/right"
 int TURN_SWING_MS  = 70;  // turning: drive time from "far left" back to "slightly left" (bigger = bigger later swings; must be < TURN_PUSH_MS)
 int TURN_OUT_EXTRA_MS = 30; // extra time when pushing from "slightly left" back to "far left": makes up for start-up loss so every swing reaches far left
-int TURN_REST_MS   = 200;// pause after each swing while turning
+int TURN_REST_MS   = 100;// pause after each swing while turning
 bool SWAP_LEFT_RIGHT = false;  // set to true if left and right are swapped
 
 // ---------- Body parameters (head up / down) ----------
@@ -118,30 +121,49 @@ SwimMode swimMode = SWIM_STOP;
 
 // One tail cycle has 4 phases:
 //   forward: push one side -> pause -> push other side -> pause
+//            the first push from center is a half stroke, so the full strokes after it swing evenly to both sides
 //   turning: first swing from center to "far left", then far left -> slightly left -> far left -> ... never back to center
 //            (to slightly left = push back for TURN_SWING_MS, to far left = push out again)
-//   On a mode change or x, the tail first returns to center, then starts the new mode.
+//   On a mode change or x, the tail finishes its stroke and pause, returns to center, pauses again, then starts the new mode.
 //
 // tailPos estimates how far the tail is off center, in powered ms: + is the forward side, - is the reverse side.
+// (right pushes are longer but count the same as left ones, see RIGHT_PUSH_PERCENT)
 int tailPhase = 0;
 unsigned long tailPhaseStart = 0;
 long tailPos = 0;
 int  tailDir = 0;            // which way the motor is pushing in this phase
-SwimMode pendingMode = SWIM_STOP;   // mode to switch to after recentering
+SwimMode pendingMode = SWIM_STOP;   // the newest command; takes over once the current stroke and pause are done
 const int PHASE_RECENTER = 4;       // special phase: return to center
+const int PHASE_COOLDOWN = 5;       // special phase: pause after returning to center
 
 bool isTurning() { return swimMode == SWIM_LEFT || swimMode == SWIM_RIGHT; }
 
-// side to turn toward (forward or reverse); the first forward stroke is always forward
+int forwardSide = -1;         // side the first forward stroke goes to; swaps every time, so tapping w is even too
+bool halfStroke = false;      // the last forward stroke was only half as long, so its pause is too
+
+// side to push toward first (forward or reverse)
 int sideDir() {
-  if (!isTurning()) return 1;
+  if (!isTurning()) return forwardSide;
   bool left = (swimMode == SWIM_LEFT);
   if (SWAP_LEFT_RIGHT) left = !left;
   return left ? 1 : -1;
 }
 
+// Pause after each stroke. When switching between forward and turning, the shorter of the two pauses.
+unsigned long pauseDuration() {
+  bool turning = isTurning() || pendingMode == SWIM_LEFT || pendingMode == SWIM_RIGHT;
+  int forwardRest = halfStroke ? REST_MS / 2 : REST_MS;
+  return turning ? min(TURN_REST_MS, forwardRest) : forwardRest;
+}
+
+// RIGHT_PUSH_PERCENT while pushing right, otherwise 100. Not used for turning, which doesn't need to be even.
+long pushPercent() {
+  int rightDir = SWAP_LEFT_RIGHT ? 1 : -1;
+  return (tailDir == rightDir && !isTurning()) ? RIGHT_PUSH_PERCENT : 100;
+}
+
 unsigned long tailPhaseDuration(int phase) {
-  if (phase == PHASE_RECENTER) return labs(tailPos);
+  if (phase == PHASE_RECENTER) return labs(tailPos) * pushPercent() / 100;
   if (isTurning()) {
     if (phase == 0) {
       // push out to "far left": first time from center uses TURN_PUSH_MS; afterwards TURN_SWING_MS + start-up compensation
@@ -149,12 +171,16 @@ unsigned long tailPhaseDuration(int phase) {
       return TURN_SWING_MS + TURN_OUT_EXTRA_MS;
     }
     if (phase == 2) return TURN_SWING_MS;   // pull back to "slightly left"
-    return TURN_REST_MS;
+    return pauseDuration();
   }
-  return (phase == 0 || phase == 2) ? PUSH_MS : REST_MS;
+  if (phase == 0 || phase == 2) return (halfStroke ? PUSH_MS / 2 : PUSH_MS) * pushPercent() / 100;
+  return pauseDuration();
 }
 
 void applyTailPhase() {
+  // out from center, or back to it
+  if (tailPhase == 0 || tailPhase == 2) halfStroke = (tailPos == 0);
+  if (tailPhase == PHASE_RECENTER) halfStroke = true;
   if (tailPhase == PHASE_RECENTER) tailDir = (tailPos > 0) ? -1 : 1;
   else if (tailPhase == 0)         tailDir = sideDir();
   else if (tailPhase == 2)         tailDir = -sideDir();
@@ -164,7 +190,7 @@ void applyTailPhase() {
 
 // add the time pushed in this phase to tailPos (an interrupted half phase counts too)
 void accountTailPush() {
-  if (tailDir != 0) tailPos += tailDir * (long)(millis() - tailPhaseStart);
+  if (tailDir != 0) tailPos += tailDir * (long)(millis() - tailPhaseStart) * 100 / pushPercent();
   // the extra compensation makes the estimate drift; clamp at "far left/right"
   if (isTurning()) tailPos = constrain(tailPos, -(long)TURN_PUSH_MS, (long)TURN_PUSH_MS);
   tailDir = 0;
@@ -172,17 +198,24 @@ void accountTailPush() {
 
 void startMode(int m) {
   swimMode = (SwimMode)m;
+  if (m == SWIM_FORWARD) forwardSide = -forwardSide;
   tailPhase = 0;
   tailPhaseStart = millis();
   if (m == SWIM_STOP) tail(0);
   else applyTailPhase();
 }
 
+// Never interrupts a stroke: the tail finishes it and its pause (the cooldown), then updateTail
+// switches to the newest command. So tapping a button can't flap the tail faster than holding it.
 void setSwim(int m) {   // int, not SwimMode: Arduino's auto-generated prototypes don't know SwimMode yet
-  if (m == swimMode && tailPhase != PHASE_RECENTER) return;   // same mode pressed again: don't break the rhythm
-  accountTailPush();
+  bool idle = (swimMode == SWIM_STOP && tailPhase == 0);
   pendingMode = (SwimMode)m;
-  if (tailPos != 0) {                 // tail not centered: recenter first
+  if (idle && m != SWIM_STOP) startPending();
+}
+
+// Start the newest command, returning the tail to center first if needed
+void startPending() {
+  if (tailPos != 0) {
     tailPhase = PHASE_RECENTER;
     tailPhaseStart = millis();
     applyTailPhase();
@@ -196,25 +229,33 @@ void hardStopTail() {
   accountTailPush();
   tail(0);
   swimMode = SWIM_STOP;
+  pendingMode = SWIM_STOP;
   tailPhase = 0;
 }
 
 void updateTail() {
-  if (swimMode == SWIM_STOP && tailPhase != PHASE_RECENTER) return;
-  if (millis() - tailPhaseStart >= tailPhaseDuration(tailPhase)) {
-    if (tailPhase == PHASE_RECENTER) {
-      tail(0);
-      tailDir = 0;
-      tailPos = 0;
-      startMode(pendingMode);
+  if (swimMode == SWIM_STOP && tailPhase == 0) return;   // idle
+  if (millis() - tailPhaseStart < tailPhaseDuration(tailPhase)) return;
+
+  if (tailPhase == PHASE_COOLDOWN) {
+    startMode(pendingMode);
+    return;
+  }
+  accountTailPush();
+  if (tailPhase == PHASE_RECENTER) {
+    tailPos = 0;
+    tailPhase = PHASE_COOLDOWN;
+  } else {
+    if (!isTurning() && tailPhase == 3) tailPos = -sideDir() * (PUSH_MS / 2);   // a forward cycle always ends half a stroke off center; clear accumulated timing error
+    bool pauseDone = (tailPhase == 1 || tailPhase == 3);
+    if (pauseDone && pendingMode != swimMode) {
+      startPending();
       return;
     }
-    accountTailPush();
-    if (!isTurning() && tailPhase == 3) tailPos = 0;   // one full forward cycle returns to start; clear accumulated timing error
     tailPhase = (tailPhase + 1) % 4;
-    tailPhaseStart = millis();
-    applyTailPhase();
   }
+  tailPhaseStart = millis();
+  applyTailPhase();
 }
 
 // =====================================================================
@@ -257,7 +298,6 @@ void turnRight()   { setSwim(SWIM_RIGHT); }
 void stopSwim()    { setSwim(SWIM_STOP); }
 void headDown()    { setPitch(pitchLevel + 1); }   // weight forward => head down
 void headUp()      { setPitch(pitchLevel - 1); }   // weight back => head up
-void levelOut()    { setPitch(0); }                // weight back to center
 // Emergency stop: cut both motors now and cancel any unfinished pitch move.
 // Also called before anything that blocks the loop (e.g. reconnecting Wi-Fi).
 void stopAll() {
@@ -295,14 +335,14 @@ void readResetCause() {
 
 // Call once Serial is up, to show the commands and why the board last reset.
 void printSharkHelp() {
-  Serial.println("Shark ready: w forward, a left, d right, x stop, s E-stop | j head down, u head up, 0 level | +/- power");
+  Serial.println("Shark ready: w forward, a left, d right, x stop, s E-stop | j head down, u head up | +/- power");
   Serial.print("Last reset cause: "); Serial.println(resetCause);
 }
 
 // Machine-readable state: m=mode pt=target step pl=current step, then parameters; u=uptime (s) rc=last reset cause
 void stateString(char* buf, size_t n) {
-  snprintf(buf, n, "m=%d,pt=%d,pl=%d,P=%d,H=%d,R=%d,T=%d,S=%d,Q=%d,B=%d,G=%d,X=%d,u=%lu,rc=%s",
-           (int)swimMode, pitchTarget, pitchLevel, TAIL_POWER, PUSH_MS, REST_MS,
+  snprintf(buf, n, "m=%d,pt=%d,pl=%d,P=%d,L=%d,H=%d,R=%d,T=%d,S=%d,Q=%d,B=%d,G=%d,X=%d,u=%lu,rc=%s",
+           (int)swimMode, pitchTarget, pitchLevel, TAIL_POWER, RIGHT_PUSH_PERCENT, PUSH_MS, REST_MS,
            TURN_PUSH_MS, TURN_SWING_MS, TURN_REST_MS, BODY_POWER, PITCH_STEP_MS, PITCH_MAX_STEPS,
            millis() / 1000, resetCause);
 }
@@ -315,11 +355,12 @@ void printState() {
 }
 
 // Parameter command: #<letter><number> + Enter, e.g. "#P200" sets tail power to 200
-//   P tail power   H forward stroke time   R forward pause   T turn big swing   S turn small swing   E turn start-up compensation   Q turn pause
+//   P tail power   L right push percent   H forward stroke time   R forward pause   T turn big swing   S turn small swing   E turn start-up compensation   Q turn pause
 //   B body power   G time per pitch step   X max steps   A soft start ms (0 = off)
 void applyParam(char key, long v) {
   switch (key) {
     case 'P': TAIL_POWER    = constrain(v, 0, 255);  break;
+    case 'L': RIGHT_PUSH_PERCENT = constrain(v, 50, 250); break;
     case 'H': PUSH_MS       = constrain(v, 0, 2000); break;
     case 'R': REST_MS       = constrain(v, 0, 5000); break;
     case 'T': TURN_PUSH_MS  = constrain(v, 0, 2000); break;
@@ -345,9 +386,10 @@ bool runCommand(char c) {
     case ' ': stopAll();     break;
     case 'j': headDown();    break;
     case 'u': headUp();      break;
-    case '0': levelOut();    break;
     case '+': TAIL_POWER = min(255, TAIL_POWER + 10); break;
     case '-': TAIL_POWER = max(0,   TAIL_POWER - 10); break;
+    case ']': RIGHT_PUSH_PERCENT = min(250, RIGHT_PUSH_PERCENT + 5); break;
+    case '[': RIGHT_PUSH_PERCENT = max(50,  RIGHT_PUSH_PERCENT - 5); break;
     default: return false;
   }
   return true;
@@ -422,7 +464,7 @@ void handleSharkPacket(const char* p) {
 void checkRemoteFailsafe() {
   if (remoteControl && millis() - lastRemoteMs > REMOTE_FAILSAFE_MS) {
     remoteControl = false;
-    if (swimMode != SWIM_STOP) {
+    if (swimMode != SWIM_STOP || pendingMode != SWIM_STOP) {
       stopSwim();
       Serial.println("Gamepad control lost, stopping swim (failsafe)");
     }

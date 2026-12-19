@@ -4,6 +4,7 @@ import { useArduinoSocket } from "./useArduinoSocket";
 import { parseOrientation } from "./orientation";
 import { parseUwb } from "./uwb";
 import { parseCamera } from "./camera";
+import { parseShark } from "./shark";
 import SharkPanel from "./SharkPanel";
 import Background from "./Background";
 import Static from "./Static";
@@ -12,6 +13,7 @@ import Keyboard from "./Keyboard";
 
 const UWB_TAG = "TAG00001"; // the tag the target is wearing
 const CM_PER_FOOT = 30.48;
+const MAX_POWER = 255;
 
 export default function App() {
   const orientationRef = useRef(null); // latest orientation from the Arduino, a THREE.Quaternion
@@ -19,16 +21,18 @@ export default function App() {
   const [cameraUrl, setCameraUrl] = useState(null); // the camera's video stream, once it has announced itself
 
   const [control, setControl] = useState("gamepad"); // who steers: "gamepad", "keyboard" (this computer's) or "other" (another computer's)
-  const ackRef = useRef(null); // number of the last keyboard command the shark has run
+  const replyRef = useRef(null); // the shark's latest reply, from parseShark
+  const [power, setPower] = useState(null); // tail power in percent, once the shark has reported it
 
   const { connected, send } = useArduinoSocket((line) => {
     if (line.startsWith("control,")) {
       setControl(line.slice("control,".length));
       return;
     }
-    if (line.startsWith("shark,")) {
-      // the shark's reply to a keyboard command, ending in a=<command number>
-      ackRef.current = Number(line.split(",a=")[1]);
+    const shark = parseShark(line);
+    if (shark) {
+      replyRef.current = shark;
+      setPower(Math.round((shark.power / MAX_POWER) * 100)); // like setCameraUrl below, only re-renders on a change
       return;
     }
 
@@ -67,6 +71,14 @@ export default function App() {
             <div className={connected ? "server-status online" : "server-status"}>
               {connected ? "✓ Connected" : "✕ Disconnected"}
             </div>
+
+            <h2 className="power-title">Tail Power</h2>
+            <div className="power">
+              <div className="power-bar">
+                <div style={{ width: `${power ?? 0}%` }} />
+              </div>
+              {power === null ? "--" : `${power}%`}
+            </div>
           </section>
 
           <section className="panel right">
@@ -77,7 +89,7 @@ export default function App() {
           </section>
 
           <section className="panel left">
-            {keyboardOn ? <Keyboard send={send} ackRef={ackRef} /> : <Gamepad />}
+            {keyboardOn ? <Keyboard send={send} replyRef={replyRef} /> : <Gamepad />}
             <button
               className="control-toggle"
               disabled={!connected}

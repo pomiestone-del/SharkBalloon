@@ -118,6 +118,30 @@ body,
   color: #1ee03c;
 }
 
+.panel .power-title {
+  margin-top: calc(26 * var(--u));
+}
+
+.power {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  font-size: calc(26 * var(--u));
+}
+
+.power-bar {
+  width: calc(150 * var(--u));
+  height: calc(18 * var(--u));
+  border: calc(3 * var(--u)) solid #fff;
+  border-radius: calc(12 * var(--u));
+  overflow: hidden;
+}
+
+.power-bar div {
+  height: 100%;
+  background: #8cdbff;
+}
+
 .distance {
   font-size: calc(
     48 * var(--u)

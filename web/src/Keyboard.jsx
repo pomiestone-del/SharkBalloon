@@ -2,25 +2,32 @@ import { useEffect, useState } from "react";
 
 // Keys are named by their position on the keyboard (event.code), and each sends one of the
 // command letters listed at the top of full_anchor/shark.ino.
-const STEER_KEYS = ["KeyW", "KeyA", "KeyD"]; // act for as long as they're held
+const STEER_KEYS = {
+  // act for as long as they're held
+  KeyW: "w", // swim forward
+  KeyA: "a", // turn left
+  KeyD: "d", // turn right
+};
 const PRESS_KEYS = {
   // act once per press
   ArrowUp: "u", // head up
   ArrowDown: "j", // head down
-  Digit0: "0", // weight back to center
   Space: "s", // emergency stop
   Minus: "-", // tail power down
   Equal: "+", // tail power up
+  // for tuning, so not in the key list on screen: evens out the tail's swing when
+  // swimming forward, and prints the new value to the browser's console
+  BracketLeft: "[", // swim more to the left
+  BracketRight: "]", // swim more to the right
 };
 
 // the key list on screen: the keys' codes, what's printed on them, and what they do
 const KEYS = [
   [["KeyW"], ["W"], "forward"],
   [["KeyA", "KeyD"], ["A", "D"], "turn"],
-  [["ArrowUp", "ArrowDown"], ["↑", "↓"], "head"],
-  [["Digit0"], ["0"], "level"],
+  [["ArrowUp", "ArrowDown"], ["↑", "↓"], "point nose"],
   [["Minus", "Equal"], ["-", "+"], "power"],
-  [["Space"], ["space"], "e-stop"],
+  [["Space"], ["space"], "emergency brake"],
 ];
 
 // Same timing as shark_gamepad.py: the shark stops swimming after 1.5 s without a message
@@ -28,17 +35,16 @@ const HEARTBEAT_MS = 300;
 const RESEND_MS = 80;
 const GIVE_UP_MS = 1000;
 
-// turning first, then forward; nothing held = stop
+// Only one movement at a time: the newest key wins, and letting go of it goes back to
+// the one still held, if any (a Set remembers the order things were added). Nothing held = stop.
 function steering(held) {
-  const left = held.has("KeyA");
-  const right = held.has("KeyD");
-  if (left !== right) return left ? "a" : "d";
-  return held.has("KeyW") ? "w" : "x";
+  const newest = [...held].filter((code) => STEER_KEYS[code]).at(-1);
+  return STEER_KEYS[newest] ?? "x";
 }
 
 // Steers the shark with this computer's keyboard for as long as it's on the page, and shows which
-// keys do what. ackRef holds the number of the last command the shark says it has run.
-export default function Keyboard({ send, ackRef }) {
+// keys do what. replyRef holds the shark's latest reply, from parseShark.
+export default function Keyboard({ send, replyRef }) {
   const [shown, setShown] = useState(new Set()); // the held keys, for lighting them up
 
   useEffect(() => {
@@ -52,7 +58,11 @@ export default function Keyboard({ send, ackRef }) {
     // Sends go over UDP, where a packet can get lost, so repeat each command until the shark replies
     function update() {
       const now = Date.now();
-      if (pending && ackRef.current === pending.number) pending = null;
+      if (pending && replyRef.current?.ack === pending.number) {
+        if (/[[\]]/.test(pending.commands))
+          console.log(`Right push: ${replyRef.current.rightPush}%`);
+        pending = null;
+      }
       if (pending && now - pending.since > GIVE_UP_MS) {
         // lost the shark: drop the old commands, so all it does on reconnecting is stop
         pending = null;
@@ -76,7 +86,11 @@ export default function Keyboard({ send, ackRef }) {
     function heldChanged() {
       setShown(new Set(held));
       const next = steering(held);
-      if (next !== steer) queue += next;
+      if (next !== steer) {
+        // a new movement replaces any still waiting to go out; a stop doesn't, so quick taps still count
+        if (next !== "x") queue = queue.replace(/[wadx]/g, "");
+        queue += next;
+      }
       steer = next;
       update();
     }
@@ -87,7 +101,7 @@ export default function Keyboard({ send, ackRef }) {
         return;
       }
       const command = PRESS_KEYS[event.code];
-      if (!command && !STEER_KEYS.includes(event.code)) return;
+      if (!command && !STEER_KEYS[event.code]) return;
       event.preventDefault(); // no scrolling, and space doesn't click the button
       if (event.repeat) return;
       held.add(event.code);
@@ -115,7 +129,7 @@ export default function Keyboard({ send, ackRef }) {
       window.removeEventListener("blur", releaseAll);
       clearInterval(timer);
     };
-  }, [send, ackRef]);
+  }, [send, replyRef]);
 
   return (
     <div className="keyboard">

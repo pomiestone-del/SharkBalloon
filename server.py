@@ -3,8 +3,8 @@
 #   shark_gamepad.py  <--UDP, port 8003-->  this server  (commands relayed to the Arduino)
 #   XIAO camera        --UDP, port 8000-->  this server  (announces its video stream address)
 #
-# Lines from the Arduino starting "shark," are replies to gamepad commands and go back to the
-# gamepad script; every other line is forwarded to every connected browser.
+# Lines from the Arduino starting "shark," are replies to steering commands and also go back
+# to the gamepad script; every line is forwarded to every connected browser.
 # The shark is steered by the gamepad script, unless someone switches a browser to keyboard mode;
 # then that browser sends the commands and the gamepad's are ignored (except its emergency stop).
 # The camera sends "cam,<stream url>" every few seconds; browsers get the latest one, so the
@@ -56,10 +56,7 @@ class ArduinoProtocol(asyncio.DatagramProtocol):
         for text in lines:
             if text.startswith("shark,"):
                 self.gamepad.send(text[len("shark,"):])
-                if driver:
-                    broadcast([driver], text)
-                continue
-            if PRINT_ARDUINO_LINES:
+            elif PRINT_ARDUINO_LINES:
                 print("from Arduino:", text)
             broadcast(browsers, text)
 
