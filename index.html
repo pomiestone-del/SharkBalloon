@@ -1,112 +1,280 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Flying Shark</title>
-  <meta name="theme-color" content="#054e93" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Handjet:wght@400;600&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --blue: #054e93;      /* poster background */
-      --ink: #032c4b;       /* title outline */
-      --ice: #d8f3ff;       /* title fill */
-    }
-    * { box-sizing: border-box; margin: 0; }
-    body {
-      font-family: 'Handjet', ui-monospace, monospace;
-      color: #fff;
-      background: var(--blue);
-      overflow-x: hidden;
-    }
-    main { width: min(100%, 860px); margin: 0 auto; padding-bottom: 48px; }
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Flying Shark</title>
+    <meta name="theme-color" content="#054e93" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bangers&family=Azeret+Mono:wght@600&family=Lato&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --blue: #054e93; /* poster background */
+        --ink: #032c4b; /* title outline */
+        --ice: #d8f3ff; /* title fill */
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        font-family: "Azeret Mono", ui-monospace, monospace;
+        color: #fff;
+        background: var(--blue);
+        overflow-x: hidden;
+      }
+      main {
+        width: min(100%, 1100px);
+        margin: 0 auto;
+        padding-bottom: 48px;
+      }
 
-    /* Poster art: its blue melts into the page at the edges */
-    .hero { display: block; width: 100%; height: auto; }
-    @media (max-width: 860px) {
-      .hero { mask-image: linear-gradient(#000 88%, transparent); -webkit-mask-image: linear-gradient(#000 88%, transparent); }
-    }
-    @media (min-width: 861px) {
+      /* Poster art: its blue melts into the page at the edges */
       .hero {
-        mask-image: linear-gradient(#000 88%, transparent), linear-gradient(90deg, transparent, #000 5% 95%, transparent);
+        display: block;
+        width: min(50%, 430px);
+        height: auto;
+        margin: 0 auto;
+        mask-image:
+          linear-gradient(#000 88%, transparent),
+          linear-gradient(90deg, transparent, #000 5% 95%, transparent);
         mask-composite: intersect;
       }
-    }
 
-    .text { padding: 12px 24px 0; }
-    .text p { font-size: clamp(22px, 5.8vw, 28px); line-height: 1.3; letter-spacing: 0.01em; max-width: 34em; }
-    .text p + p { margin-top: 0.8em; }
+      /* The hero shows by default. While the Twitch stream is live, the stream takes its place */
+      .stream {
+        display: none;
+        width: calc(100% - 32px);
+        aspect-ratio: 16 / 9;
+        margin: 16px auto 0;
+      }
+      .live .stream {
+        display: block;
+      }
+      .live .hero {
+        display: none;
+      }
 
-    h2, .who {
-      font-family: 'Bangers', Impact, sans-serif;
-      font-weight: 400;
-      color: var(--ice);
-      -webkit-text-stroke: 0.2em var(--ink);
-      paint-order: stroke fill;
-      letter-spacing: 0.03em;
-    }
-    h2 {
-      font-size: clamp(48px, 15vw, 88px);
-      line-height: 1;
-      margin: 40px 0 18px;
-      text-align: center;
-      transform: rotate(-5deg);
-    }
+      /* Contacts: three columns on a wide screen, stacked on a phone */
+      .contacts {
+        display: flex;
+        margin-top: 14px;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 32px 16px;
+        padding: 16px 16px 0;
+        text-align: center;
+      }
+      /* Links line up on the left so the icons form a column; the name is centered above */
+      .contacts section {
+        width: 340px;
+        display: grid;
+        place-content: start center;
+      }
+      .who {
+        font-size: min(42px, 11.2vw);
+        white-space: nowrap;
+        line-height: 1;
+        margin-bottom: 8px;
+      }
+      .contacts a {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: fit-content;
+        padding: 6px 0;
+        font-size: min(28px, 7.4vw);
+        font-weight: 600;
+        line-height: 1.1;
+        text-align: left;
+        color: #fff;
+        text-decoration: none;
+      }
+      .contacts svg {
+        flex: none;
+        width: 1em;
+        height: 1em;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .contacts a:hover,
+      .contacts a:focus-visible {
+        color: #ffd23f;
+        outline: none;
+      }
 
-    /* Team photo, uncropped. Cards are placed in % of the photo, under each face */
-    .team { position: relative; width: min(100%, 460px); margin: 0 auto; container-type: inline-size; }
-    .team img { display: block; width: 100%; height: auto; }
-    /* No boxes: text sits on the photo with the poster's navy outline */
-    .card { position: absolute; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
-    .casey { left: 5%; top: 54.5%; width: 31%; }
-    .jacob { left: 39.5%; top: 50%; width: 31%; }
-    .yulan { left: 71.5%; top: 53.5%; }
-    .who { font-size: 5.4cqw; line-height: 1; margin-bottom: 0.8cqw; -webkit-text-stroke: 5px var(--ink); }
-    .card a {
-      display: block;
-      width: fit-content;
-      padding: 0.8cqw 0;
-      font-size: max(16px, 4cqw);
-      font-weight: 600;
-      line-height: 1;
-      letter-spacing: 0.02em;
-      color: #fff;
-      text-decoration: none;
-    }
-    .card a:hover, .card a:focus-visible { color: #ffd23f; outline: none; }
-  </style>
-</head>
-<body>
-  <main>
-    <h1><img class="hero" src="hero.jpg" width="1389" height="1041" alt="Flying Shark!!" /></h1>
+      .text {
+        width: min(100%, 860px);
+        margin: 40px auto 0;
+        padding: 0 24px;
+      }
+      .text p {
+        font-family: "Lato", sans-serif;
+        font-size: clamp(19px, 5vw, 22px);
+        line-height: 1.5;
+      }
+      .text p + p {
+        margin-top: 0.8em;
+      }
 
-    <div class="text">
-      <p>You've been dreaming of becoming a flying shark for years, and now your chance has finally come! Take control of a flying shark and fly around the room in search of food. Just as a shark relies on its sense of smell to track its prey, you'll have to use limited information to get to your food, namely the shark's rotation and distance from the target.</p>
-    </div>
+      .title,
+      .who {
+        font-family: "Bangers", Impact, sans-serif;
+        font-weight: 400;
+        color: var(--ice);
+        -webkit-text-stroke: 0.2em var(--ink);
+        paint-order: stroke fill;
+        letter-spacing: 0.03em;
+      }
+      .title {
+        font-size: clamp(48px, 15vw, 88px);
+        line-height: 1;
+        margin: 40px 0 18px;
+        text-align: center;
+        transform: rotate(-5deg);
+      }
 
-    <h2>Shark Buddies</h2>
-    <div class="team">
-      <img src="team-buddies.jpg" width="1489" height="2000" alt="Team photo on a screen, left to right: Casey, Jacob and Yulan" />
-      <section class="card casey">
-        <h3 class="who">Casey<br />Hanyu Zhang</h3>
-        <a href="https://www.instagram.com/pomiestone/" target="_blank" rel="noopener" aria-label="Casey on Instagram, @pomiestone">@pomiestone</a>
-        <a href="https://casey.kitchen" target="_blank" rel="noopener">casey.kitchen</a>
-        <a href="mailto:pomiestone@gmail.com">pomiestone<wbr>@gmail.com</a>
-      </section>
-      <section class="card jacob">
-        <h3 class="who">Jacob<br />Feit Mann</h3>
-        <a href="https://www.instagram.com/jacob.feit.mann/" target="_blank" rel="noopener" aria-label="Jacob on Instagram, @jacob.feit.mann">@jacob.feit.mann</a>
-        <a href="https://jacobfm.com" target="_blank" rel="noopener">jacobfm.com</a>
-        <a href="mailto:jacobfeitmann@gmail.com">jacobfeitmann<wbr>@gmail.com</a>
-      </section>
-      <section class="card yulan">
-        <h3 class="who">Yulan<br />Shen</h3>
-        <a href="https://www.instagram.com/syylll.9210/" target="_blank" rel="noopener" aria-label="Yulan on Instagram, @syylll.9210">@syylll.9210</a>
-        <a href="mailto:yshen27@outlook.com">yshen27<wbr>@outlook.com</a>
-      </section>
-    </div>
-  </main>
-</body>
+      .team {
+        display: block;
+        width: min(100%, 460px);
+        height: auto;
+        margin: 0 auto;
+        margin-top: 27px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Icons, drawn once here and reused in each contact row -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="instagram" viewBox="0 0 24 24">
+        <rect x="2" y="2" width="20" height="20" rx="5.5" />
+        <circle cx="12" cy="12" r="4.5" />
+        <circle cx="17.5" cy="6.5" r="1.4" fill="currentColor" stroke="none" />
+      </symbol>
+      <symbol id="globe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <ellipse cx="12" cy="12" rx="4.2" ry="10" />
+        <path d="M2 12h20" />
+      </symbol>
+      <symbol id="mail" viewBox="0 0 24 24">
+        <rect x="2" y="4" width="20" height="16" rx="2" />
+        <path d="m2.5 6.5 9.5 7 9.5-7" />
+      </symbol>
+    </svg>
+    <main>
+      <h1>
+        <img
+          class="hero"
+          src="hero.jpg"
+          width="1389"
+          height="1041"
+          alt="Flying Shark!!"
+        />
+      </h1>
+
+      <div class="stream" id="stream"></div>
+
+      <div class="contacts">
+        <section>
+          <h2 class="who">Casey Hanyu Zhang</h2>
+          <a
+            href="https://www.instagram.com/pomiestone/"
+            target="_blank"
+            rel="noopener"
+            aria-label="Casey on Instagram, @pomiestone"
+            ><svg aria-hidden="true"><use href="#instagram" /></svg
+            ><span>@pomiestone</span></a
+          >
+          <a href="https://casey.kitchen" target="_blank" rel="noopener"
+            ><svg aria-hidden="true"><use href="#globe" /></svg
+            ><span>casey.kitchen</span></a
+          >
+          <a href="mailto:pomiestone@gmail.com"
+            ><svg aria-hidden="true"><use href="#mail" /></svg
+            ><span>pomiestone<br />@gmail.com</span></a
+          >
+        </section>
+        <section>
+          <h2 class="who">Jacob Feit Mann</h2>
+          <a
+            href="https://www.instagram.com/jacob.feit.mann/"
+            target="_blank"
+            rel="noopener"
+            aria-label="Jacob on Instagram, @jacob.feit.mann"
+            ><svg aria-hidden="true"><use href="#instagram" /></svg
+            ><span>@jacob.feit.mann</span></a
+          >
+          <a href="https://jacobfm.com" target="_blank" rel="noopener"
+            ><svg aria-hidden="true"><use href="#globe" /></svg
+            ><span>jacobfm.com</span></a
+          >
+          <a href="mailto:jacobfeitmann@gmail.com"
+            ><svg aria-hidden="true"><use href="#mail" /></svg
+            ><span>jacobfeitmann<br />@gmail.com</span></a
+          >
+        </section>
+        <section>
+          <h2 class="who">Yulan Shen</h2>
+          <a
+            href="https://www.instagram.com/syylll.9210/"
+            target="_blank"
+            rel="noopener"
+            aria-label="Yulan on Instagram, @syylll.9210"
+            ><svg aria-hidden="true"><use href="#instagram" /></svg
+            ><span>@syylll.9210</span></a
+          >
+          <a href="mailto:yshen27@outlook.com"
+            ><svg aria-hidden="true"><use href="#mail" /></svg
+            ><span>yshen27<br />@outlook.com</span></a
+          >
+        </section>
+      </div>
+
+      <div class="text">
+        <p>
+          You've been dreaming of becoming a flying shark for years, and now
+          your chance has finally come! Take control of a flying shark and fly
+          around the room in search of food. Just as a shark relies on its sense
+          of smell to track its prey, you'll have to use limited information to
+          get to your food, namely the shark's rotation and distance from the
+          target.
+        </p>
+      </div>
+
+      <h2 class="title">Shark Buddies</h2>
+      <img
+        class="team"
+        src="team-buddies.jpg"
+        width="1489"
+        height="2000"
+        alt="Team photo on a screen, left to right: Casey, Jacob and Yulan"
+      />
+    </main>
+
+    <script src="https://player.twitch.tv/js/embed/v1.js"></script>
+    <script>
+      // Twitch tells us when the channel goes live or offline, even while the page is open
+      const main = document.querySelector("main");
+      const player = new Twitch.Player("stream", {
+        channel: "material_kish",
+        muted: true, // browsers block autoplay with sound
+        width: "100%",
+        height: "100%",
+      });
+      player.addEventListener(Twitch.Player.ONLINE, () => {
+        main.classList.add("live");
+        player.play(); // it doesn't start by itself while hidden
+      });
+      player.addEventListener(Twitch.Player.OFFLINE, () => {
+        main.classList.remove("live");
+      });
+    </script>
+  </body>
 </html>
