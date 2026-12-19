@@ -31,6 +31,48 @@
     p { font-size: clamp(17px, 4.6vw, 20px); line-height: 1.6; font-weight: 500; }
     p + p { margin-top: 14px; }
     .lead { font-weight: 800; }
+
+    /* Team */
+    h2 {
+      font-family: 'Pacifico', cursive;
+      font-weight: 400;
+      font-size: clamp(34px, 10vw, 48px);
+      line-height: 1.4;
+      color: #ffd23f;
+      margin: 44px 0 14px;
+      text-align: center;
+    }
+    .photo {
+      display: block;
+      width: min(100%, 380px);
+      height: auto;
+      aspect-ratio: 1;
+      margin: 0 auto;
+      border-radius: 50%;
+      border: 5px solid #ffd23f;
+    }
+    /* Names sit under the photo in the same left-to-right order */
+    .names {
+      display: flex;
+      justify-content: space-around;
+      width: min(100%, 380px);
+      margin: 12px auto 26px;
+      font-weight: 800;
+      font-size: 18px;
+    }
+    .person { padding: 18px 0; border-top: 2px solid rgba(255, 255, 255, 0.2); }
+    h3 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
+    .person a {
+      display: block;
+      width: fit-content;
+      max-width: 100%;
+      padding: 8px 0;
+      font-size: 17px;
+      overflow-wrap: anywhere;
+      color: #8fd3ff;
+      text-underline-offset: 4px;
+    }
+    .person a:hover, .person a:focus-visible { color: #ffd23f; }
   </style>
 </head>
 <body>
@@ -38,6 +80,26 @@
     <h1>Flying Shark 🦈</h1>
     <p class="lead">You've been dreaming of becoming a flying shark for years, and now your chance has finally come!</p>
     <p>Take control of a flying shark and fly around the room in search of food. Just as a shark relies on its sense of smell to track its prey, you'll have to use limited information to get to your food, namely the shark's rotation and distance from the target.</p>
+
+    <h2>Our Team</h2>
+    <img class="photo" src="team.jpg" width="900" height="900" alt="Team photo, left to right: Casey, Jacob and Yulan" />
+    <div class="names" aria-hidden="true"><span>Casey</span><span>Jacob</span><span>Yulan</span></div>
+
+    <section class="person">
+      <h3>Casey Hanyu Zhang</h3>
+      <a href="https://www.instagram.com/pomiestone/" target="_blank" rel="noopener">Instagram: @pomiestone</a>
+      <a href="https://casey.kitchen" target="_blank" rel="noopener">casey.kitchen</a>
+    </section>
+    <section class="person">
+      <h3>Jacob</h3>
+      <a href="https://www.instagram.com/jacob.feit.mann/" target="_blank" rel="noopener">Instagram: @jacob.feit.mann</a>
+      <a href="https://jacobfm.com" target="_blank" rel="noopener">jacobfm.com</a>
+      <a href="mailto:jacobfeitmann@gmail.com">jacobfeitmann@gmail.com</a>
+    </section>
+    <section class="person">
+      <h3>Yulan</h3>
+      <!-- Add Yulan's links here -->
+    </section>
   </main>
 </body>
 </html>
