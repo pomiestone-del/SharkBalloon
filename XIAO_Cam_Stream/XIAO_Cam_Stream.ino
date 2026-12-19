@@ -85,6 +85,7 @@ WiFiUDP udp;
 
 static httpd_handle_t web_httpd = NULL;     // port 80: web page + capture
 static httpd_handle_t stream_httpd = NULL;  // port 81: video stream
+static framesize_t maxFrameSize;            // biggest resolution the video buffers have room for
 
 #define PART_BOUNDARY "123456789000000000000987654321"
 static const char *STREAM_CONTENT_TYPE = "multipart/x-mixed-replace;boundary=" PART_BOUNDARY;
@@ -129,8 +130,9 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
  setInterval(fit, 1000);
 
  // [var, label, type, min/options, max]
- const SIZES = [[5,'QVGA 320x240'],[6,'CIF 400x296'],[7,'HVGA 480x320'],[8,'VGA 640x480'],
-                [9,'SVGA 800x600'],[10,'XGA 1024x768'],[11,'HD 1280x720'],[12,'SXGA 1280x1024'],[13,'UXGA 1600x1200']];
+ // the numbers are framesize_t in the esp32 package's sensor.h (3.3.13); they shift between versions
+ const SIZES = [[6,'QVGA 320x240'],[8,'CIF 400x296'],[9,'HVGA 480x320'],[10,'VGA 640x480'],
+                [11,'SVGA 800x600'],[12,'XGA 1024x768'],[13,'HD 1280x720'],[14,'SXGA 1280x1024'],[15,'UXGA 1600x1200']];
  const CTL = [
    ['Image'],
    ['framesize','Resolution','sel',SIZES],
@@ -253,7 +255,7 @@ static esp_err_t control_handler(httpd_req_t *req) {
   int v = atoi(val);
   sensor_t *s = esp_camera_sensor_get();
   int res = 0;
-  if      (!strcmp(var, "framesize"))      res = s->set_framesize(s, (framesize_t)v);
+  if      (!strcmp(var, "framesize"))      res = v <= maxFrameSize ? s->set_framesize(s, (framesize_t)v) : -1;
   else if (!strcmp(var, "quality"))        res = s->set_quality(s, v);
   else if (!strcmp(var, "brightness"))     res = s->set_brightness(s, v);
   else if (!strcmp(var, "contrast"))       res = s->set_contrast(s, v);
@@ -340,7 +342,7 @@ static void startServers() {
 }
 
 static bool initCamera() {
-  camera_config_t config;
+  camera_config_t config = {};  // zeroed, because any setting left out below would otherwise be random
   config.ledc_channel = LEDC_CHANNEL_0;
   config.ledc_timer = LEDC_TIMER_0;
   config.pin_d0 = Y2_GPIO_NUM;
@@ -369,13 +371,13 @@ static bool initCamera() {
     config.fb_count = 2;
     config.fb_location = CAMERA_FB_IN_PSRAM;
   } else {
-    Serial.println("WARNING: no PSRAM detected! (XIAO: set Tools -> PSRAM to OPI PSRAM)");
-    config.frame_size = FRAMESIZE_QVGA;
+    Serial.println("WARNING: no PSRAM detected, video limited to 400x296 (XIAO: set Tools -> PSRAM to OPI PSRAM)");
+    config.frame_size = FRAMESIZE_CIF;
     config.jpeg_quality = 15;
-    config.fb_count = 1;
+    config.fb_count = 2;
     config.fb_location = CAMERA_FB_IN_DRAM;
-    config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
   }
+  maxFrameSize = config.frame_size;
 
   esp_err_t err = esp_camera_init(&config);
   if (err != ESP_OK) {
@@ -387,7 +389,10 @@ static bool initCamera() {
   // if the image is upside down or mirrored, change this:
   s->set_vflip(s, 0);
   s->set_hmirror(s, 0);
-  if (psramFound()) s->set_framesize(s, FRAMESIZE_VGA);  // actual default 640x480: balance of smoothness and detail
+  // default picture: small and more compressed, so the video stays smooth on a weak Wi-Fi signal
+  // (640x480 was under 1 frame per second). For more detail: FRAMESIZE_VGA and quality 12.
+  s->set_framesize(s, FRAMESIZE_QVGA);  // 320x240
+  s->set_quality(s, 20);                // 10-63, lower = sharper
   return true;
 }
 
